@@ -17,7 +17,6 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ##############################################################################
-
 . /etc/include.properties
 . /etc/device.properties
 
@@ -161,21 +160,17 @@ dumpFile()
 {
     if [ -f /tmp/coredump_mutex_release ];then rm /tmp/coredump_mutex_release ; fi
     dumpCoreInfo
-    if [ "$HDD_ENABLED" = "false" ];then
-        nice -n 19 gzip -f > $CORE_PATH/$processing_corename
-        if [[ $? -ne 0 ]]; then
-            rm $CORE_PATH/$processing_corename
-            exit 1
-        fi
-        mv $CORE_PATH/$processing_corename $CORE_PATH/$corename
-        # fix file permissions
-        chmod a+r $CORE_PATH/$corename
-        touch /tmp/.$corename.core_dump
-    else
-        ### Changing to use cat for efficiency
-        ### reasons.
-        cat > $CORE_PATH/$corename
+    echo $(date -u +%Y/%m/%d-%H:%M:%S) "core-shell core started pid : $$"  >> /opt/logs/core_log.txt
+    nice -n 19 gzip -f > $CORE_PATH/$processing_corename
+    if [[ $? -ne 0 ]]; then
+         rm $CORE_PATH/$processing_corename
+         exit 1
     fi
+    mv $CORE_PATH/$processing_corename $CORE_PATH/$corename
+    echo $(date -u +%Y/%m/%d-%H:%M:%S) "core-shell core created pid : $$"  >> /opt/logs/core_log.txt
+    # fix file permissions
+    chmod a+r $CORE_PATH/$corename
+    touch /tmp/.$corename.core_dump
     touch /tmp/coredump_mutex_release
 }
 
@@ -202,17 +197,12 @@ process=$1
 signal=$2
 timestamp=$3
 dumpInfo $process $signal $timestamp
-if [ "$HDD_ENABLED" = "false" ];then
-     corename="$3_core.prog_$1.signal_$2.gz"
-     # we have to have processing_corename that is not touched by uploadDumps.sh
-     processing_corename="$3_core_prog_$1.signal_$2.gz.tmp"
-     # always try to upload core/minidumps at exit
-     trap "{ upload ; }" EXIT;
-else
-     corename="$3_core.prog_$1.signal_$2"
-     processing_corename="$3_core.prog_$1.signal_$2"
-     # always try to upload core/minidumps at exit
-     trap "{ upload ; }" EXIT;
+corename="$3_core.prog_$1.signal_$2.gz"
+# we have to have processing_corename that is not touched by uploadDumps.sh
+processing_corename="$3_core_prog_$1.signal_$2.gz.tmp"
+# always try to upload core/minidumps at exit
+trap "{ upload ; }" EXIT;
+if [ "$HDD_ENABLED" = "true" ];then 
      dumpFile
      # Call dumpLogs.sh script for systemd crash
      if [ "$1" = "systemd" ]; then
@@ -221,7 +211,6 @@ else
      fi
      exit 0
 fi
-
 # uimanager support
 if [ "$IARM_DEPENDENCY_ENABLE" = "false" ]; then
      if [ "$1" = "uimgr_main" ]; then

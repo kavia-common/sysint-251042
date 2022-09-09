@@ -18,7 +18,6 @@
 # limitations under the License.
 ##############################################################################
 
-
 # Usage: rebootNow.sh [-c "<crash>" | -s "<source>"][-r "<custom reason>"][-o "<other reason>"]
 
 . /etc/include.properties
@@ -67,6 +66,7 @@ then
         exit 0
     fi
 fi
+rebootLog "rebootNow script starts here"
 
 echo $$ > $pid_file
 
@@ -306,7 +306,6 @@ fi
 rebootLog "Start the sync"
 sync
 rebootLog "End of the sync"
-
 reboot
 
 #Force reboot when reboot fails

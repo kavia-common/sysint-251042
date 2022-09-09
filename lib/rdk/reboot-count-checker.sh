@@ -18,7 +18,6 @@
 # limitations under the License.
 ##############################################################################
 
-
 if [ -f /etc/include.properties ];then
 	. /etc/include.properties
 else
@@ -55,15 +54,12 @@ rebootCounterCheck()
         t2CountNotify "SYST_ERR_MaxReboots"
    else
         count=1
-        if [ -f /opt/.upload_on_startup ];then
-              count=20
-        fi
-        while [ $count -lt 20 ]
+        while [ $count -lt 8 ]
         do
             count=`expr $count + 1`
-            sleep 2
+            sleep 5
             if [ ! -d /tmp/.uploadCoredumps.lock.d ] && [ ! -d /tmp/.uploadMinidumps.lock.d ];then
-                 count=20
+                 count=8
             fi
         done
         /bin/systemctl start dump-log.service

@@ -25,7 +25,7 @@ After=securemount.service
 DefaultDependencies=no
 
 [Path]
-PathExistsGlob=/opt/secure/corefiles/*_core.*
+PathExistsGlob=/opt/secure/corefiles/*_core*.*
 PathChanged=/opt/secure/corefiles/
 Unit=coredump-secure-upload.service
 

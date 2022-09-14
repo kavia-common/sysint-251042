@@ -146,15 +146,6 @@ STATUS_FILE="/opt/fwdnldstatus.txt"
 
 CURL_HEADERS=""
 
-# server types that can be sent to rdkvfwupgrader
-# HTTP_SSR_DIRECT="0"
-# HTTP_SSR_CODEBIG="1"
-HTTP_XCONF_DIRECT="2"
-HTTP_XCONF_CODEBIG="3"
-# Below file is use for call updateSecurityStage function when image download and flash successful via c code
-UPDATESECSTAGEFILE="/tmp/rdkvfw_sec_stage"
-rdkvpid="x"
-
 if [ "$DEVICE_TYPE" = "broadband" ]; then
     dycredpath="/nvram/lxy"
 else
@@ -1455,9 +1446,6 @@ interrupt_download()
 {
     swupdateLog "Download is interrupted due to the PowerState changed to ON"
     if [ -f $CURL_PID_FILE ]; then
-        if [ "x$RDKVFW_UPGRADER" = "xtrue" ]; then
-	    CurlPid=`cat $CURL_PID_FILE`
-        fi
         kill -9 $CurlPid
         rm -rf "$CURL_PID_FILE"
     fi
@@ -1479,13 +1467,7 @@ interrupt_download_onabort()
     if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
         swupdateLog "Download is interrupted due to the maintenance abort"
         if [ -f $CURL_PID_FILE ]; then
-            if [ "x$RDKVFW_UPGRADER" = "xtrue" ]; then
-	        CurlPid=`cat $CURL_PID_FILE`
-                swupdateLog "rdkvpid read from pid file=$CurlPid and using pidof=$rdkvpid"
-                kill -6 $rdkvpid
-	    else
-                kill -9 $CurlPid
-	    fi
+            kill -9 $CurlPid
             rm -rf "$CURL_PID_FILE"
         fi
 
@@ -2161,56 +2143,24 @@ checkForUpgrades ()
 
 processJsonResponse()
 {
-    JSONWRITE="/usr/bin/jsonwrite"
-    SCRIPTEXEC=1
     FILENAME=$1
     OUTPUT="$PERSISTENT_PATH/output.txt"
 
-    if [ "x$RDKVFW_UPGRADER" = "xtrue" ]; then
-        if [ -f $JSONWRITE ]; then
-            $JSONWRITE "$FILENAME" "$OUTPUT" "1"
-            json_out_status=$?
-            if [ -f $OUTPUT ] && [ $json_out_status -eq 0 ]; then
-                . $OUTPUT
-                SCRIPTEXEC=0
-            else
-                swupdateLog "Missing $OUTPUT, json_out_status = $json_out_status"
-            fi
-        else
-            swupdateLog "Missing $JSONWRITE"
-        fi
-    fi
-
-    if [ $SCRIPTEXEC -eq 0 ]; then
-        swupdateLog "Using binary based JSON processing"
-        cloudFWFile=$firmwareFilename
-        cloudFWLocation=$firmwareLocation
-        ipv6cloudFWLocation=$ipv6FirmwareLocation
-        cloudFWVersion=$firmwareVersion
-        DelayDownloadXconf=$delayDownload
-        cloudProto=$firmwareDownloadProtocol                                         # Get download protocol to be used
-        cloudImmediateRebootFlag=$rebootImmediately                                  # immediate reboot flag
-        peripheralFirmwares=`grep remCtrl $OUTPUT | cut -d "=" -f2 | sed s/\"//g | tr '\n' ','`    # peripheral firmwares
-        dlCertBundle=$dlCertBundle
-        cloudPDRIVersion=$additionalFwVerInfo
-        rdmCatalogueVersion=$rdmCatalogueVersion
-     else
-        swupdateLog "Using script based JSON processing"
+    swupdateLog "Using script based JSON processing"
 	OUTPUT1=`cat $FILENAME | tr -d '\n' | sed 's/[{}]//g' | awk  '{n=split($0,a,","); for (i=1; i<=n; i++) print a[i]}' | sed 's/\"\:\"/\|/g' | sed -r 's/\"\:(true)($)/\|true/gI' | sed -r 's/\"\:(false)($)/\|false/gI' | sed -r 's/\"\:(null)($)/\|\1/gI' | sed -r 's/\"\:([0-9]+)($)/\|\1/g' | sed 's/[\,]/ /g' | sed 's/\"//g' > $OUTPUT`
 	swupdateLog "OUTPUT1 : $OUTPUT1"
 
-        cloudFWFile=`grep firmwareFilename $OUTPUT | cut -d \| -f2`
-        cloudFWLocation=`grep firmwareLocation $OUTPUT | cut -d \| -f2 | tr -d ' '`
-        ipv6cloudFWLocation=`grep ipv6FirmwareLocation  $OUTPUT | cut -d \| -f2 | tr -d ' '`
-        cloudFWVersion=`grep firmwareVersion $OUTPUT | cut -d \| -f2`
-        DelayDownloadXconf=`grep delayDownload $OUTPUT | cut -d \| -f2`
-        cloudProto=`grep firmwareDownloadProtocol $OUTPUT | cut -d \| -f2`          # Get download protocol to be used
-        cloudImmediateRebootFlag=`grep rebootImmediately $OUTPUT | cut -d \| -f2`    # immediate reboot flag
-        peripheralFirmwares=`grep remCtrl $OUTPUT | cut -d "|" -f2 | tr '\n' ','`    # peripheral firmwares
-        dlCertBundle=$($JSONQUERY -f $FILENAME -p dlCertBundle)
-        cloudPDRIVersion=`grep additionalFwVerInfo $OUTPUT | cut -d \| -f2 | tr -d ' '`
-        rdmCatalogueVersion=$($JSONQUERY -f $FILENAME -p rdmCatalogueVersion)
-    fi
+    cloudFWFile=`grep firmwareFilename $OUTPUT | cut -d \| -f2`
+    cloudFWLocation=`grep firmwareLocation $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    ipv6cloudFWLocation=`grep ipv6FirmwareLocation  $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    cloudFWVersion=`grep firmwareVersion $OUTPUT | cut -d \| -f2`
+    DelayDownloadXconf=`grep delayDownload $OUTPUT | cut -d \| -f2`
+    cloudProto=`grep firmwareDownloadProtocol $OUTPUT | cut -d \| -f2`          # Get download protocol to be used
+    cloudImmediateRebootFlag=`grep rebootImmediately $OUTPUT | cut -d \| -f2`    # immediate reboot flag
+    peripheralFirmwares=`grep remCtrl $OUTPUT | cut -d "|" -f2 | tr '\n' ','`    # peripheral firmwares
+    dlCertBundle=$($JSONQUERY -f $FILENAME -p dlCertBundle)
+    cloudPDRIVersion=`grep additionalFwVerInfo $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    rdmCatalogueVersion=$($JSONQUERY -f $FILENAME -p rdmCatalogueVersion)
     
     ipv4cloudFWLocation=$cloudFWLocation
     cloudFWLocation=`echo $cloudFWLocation | sed "s/http:/https:/g"`
@@ -2333,11 +2283,6 @@ getPDRIVersion ()
     fi
 }
 
-# use this function to create parts of JSON string that binary doesn't
-createPartialJsonString()
-{
-    JSONSTR='additionalFwVerInfo='$pdriFwVerInfo''$remoteInfo'&experience='$(getExperience)'&dlCertBundle='$instBundles'&rdmCatalogueVersion='$insRDMManifestVersion''
-}
 
 createJsonString () 
 {
@@ -2361,32 +2306,28 @@ createJsonString ()
     #Get already installed rdm manifest version
     insRDMManifestVersion=$(getInstalledRdmManifestVersion)
 
-    if [ $SCRIPTEXEC -eq 0 ]; then
-        createPartialJsonString
+    swupdateLog "Executing createJsonString in script"
+
+    model=$(getModel)
+    if [ "$DEVICE_TYPE" == "mediaclient" ]; then
+        estbMac=$(getEstbMacAddress)
     else
-        swupdateLog "Executing createJsonString in script"
+        estbMac=$(getMacAddress)
+    fi    
 
-        model=$(getModel)
-        if [ "$DEVICE_TYPE" == "mediaclient" ]; then
-            estbMac=$(getEstbMacAddress)
-        else
-            estbMac=$(getMacAddress)
-        fi    
+    partnerId=$(getPartnerId)
+    if [ "$partnerId" != "" ]; then    
+        ACTIVATE_FLAG='&activationInProgress=false'
+    else
+        ACTIVATE_FLAG='&activationInProgress=true'
+    fi
 
-        partnerId=$(getPartnerId)
-        if [ "$partnerId" != "" ]; then    
-            ACTIVATE_FLAG='&activationInProgress=false'
-        else
-            ACTIVATE_FLAG='&activationInProgress=true'
-        fi
-    
-         
-        #Included additionalFwVerInfo and partnerId
-        if [ "$(getModel)" = "RPI" ]; then
-            JSONSTR='eStbMac='$(getEstbMacAddress)'&firmwareVersion='$(getFWVersion)'&env='$(getBuildType)'&model='$BOX_MODEL'&localtime='$(getLocalTime)'&timezone='EST05EDT''$CAPABILITIES''
-        else
-            JSONSTR='eStbMac='$estbMac'&firmwareVersion='$(getFWVersion)'&additionalFwVerInfo='$pdriFwVerInfo''$remoteInfo'&env='$(getBuildType)'&model='$model'&partnerId='$(getPartnerId)'&accountId='$(getAccountId)'&experience='$(getExperience)'&serial='$(getSerialNumber)'&localtime='$(getLocalTime)'&dlCertBundle='$instBundles'&rdmCatalogueVersion='$insRDMManifestVersion'&timezone='$zoneValue''$ACTIVATE_FLAG''$CAPABILITIES''
-        fi
+     
+    #Included additionalFwVerInfo and partnerId
+    if [ "$(getModel)" = "RPI" ]; then
+        JSONSTR='eStbMac='$(getEstbMacAddress)'&firmwareVersion='$(getFWVersion)'&env='$(getBuildType)'&model='$BOX_MODEL'&localtime='$(getLocalTime)'&timezone='EST05EDT''$CAPABILITIES''
+    else
+        JSONSTR='eStbMac='$estbMac'&firmwareVersion='$(getFWVersion)'&additionalFwVerInfo='$pdriFwVerInfo''$remoteInfo'&env='$(getBuildType)'&model='$model'&partnerId='$(getPartnerId)'&accountId='$(getAccountId)'&experience='$(getExperience)'&serial='$(getSerialNumber)'&localtime='$(getLocalTime)'&dlCertBundle='$instBundles'&rdmCatalogueVersion='$insRDMManifestVersion'&timezone='$zoneValue''$ACTIVATE_FLAG''$CAPABILITIES''
     fi
     
     isInStateRed
@@ -2699,7 +2640,8 @@ sendJsonRequestToCloud()
     resp=0
     FILENAME=$1
     JSONSTR=""
-    SCRIPTEXEC=1
+    createJsonString
+    swupdateLog "JSONSTR: $JSONSTR"
     runtime=`date -u +%F' '%T`    
 
     ## CloudURL to be formed as follows:
@@ -2714,79 +2656,23 @@ sendJsonRequestToCloud()
 
     updateFWDownloadStatus "" "" "" "" "" "" "$runtime" "Requesting" "$DelayDownloadXconf"
     eventManager $FirmwareStateEvent $FW_STATE_REQUESTING
-    XCONF_BIN="/usr/bin/rdkvfwupgrader"
-    if [ "x$RDKVFW_UPGRADER" = "xtrue" ]; then
-        if [ -f $XCONF_BIN ]; then
-            swupdateLog "Starting C daemon rdkvfwupgrader"
-            SCRIPTEXEC=0
-            createJsonString
-            swupdateLog "JSONSTR: $JSONSTR"
-            swupdateLog "CLOUD_URL in script: $CLOUD_URL"
-            http_code="000"
-            if [ $UseCodebig -eq 0 ]; then
-                SERVER_TYPE=$HTTP_XCONF_DIRECT
-            else
-                SERVER_TYPE=$HTTP_XCONF_CODEBIG
-            fi
-	    if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
-                $XCONF_BIN "0" "0" "no" "$SERVER_TYPE" "http" "$triggerType" "$JSONSTR" &
-                sleep 1
-                rdkvpid=`pidof rdkvfwupgrader`
-                swupdateLog "rdkvpid=$rdkvpid"
-                wait $rdkvpid
-                ret=$?
-	    else
-                $XCONF_BIN "0" "0" "no" "$SERVER_TYPE" "http" "$triggerType" "$JSONSTR"
-                ret=$?
-	    fi
-	        resp=$ret
-            curl_result=$ret
-	        if [ -f $UPDATESECSTAGEFILE ]; then
-                updateSecurityStage
-                rm -f $UPDATESECSTAGEFILE
-	        fi
-            if [ -f $HTTP_CODE ]; then
-                http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
-            else
-                SCRIPTEXEC=1
-                swupdateLog "Missing HTTP Code file, $HTTP_CODE, failover to script"
-            fi
-	    if [ $curl_result -eq 1 ]; then
-                swupdateLog "sendJsonRequestToCloud rdkvfwupgrader return 1 so exiting"
-		exit 1
-	    fi
-            if [ $curl_result -ne 0 ]; then
-                SCRIPTEXEC=1
-                swupdateLog "sendJsonRequestToCloud: curl_result = $curl_result, failover to script"
-            fi
-            swupdateLog "$XCONF_BIN returned $curl_result, http code = $http_code"
-        else
-            swupdateLog "Missing $XCONF_BIN, failover to script"
-        fi
-    fi
-
-    if [ $SCRIPTEXEC -eq 1 ]; then
-        createJsonString
-        swupdateLog "JSONSTR: $JSONSTR"
-        swupdateLog "Executing sendXCONFRequest in script"
-        sendXCONFRequest 
-        ret=$?
-        resp=1
-        if [ $ret -ne 0 ] || [ "$http_code" != "200" ]; then
-            swupdateLog "HTTPS request failed"
+    sendXCONFRequest 
+    ret=$?
+    resp=1
+    if [ $ret -ne 0 ] || [ "$http_code" != "200" ]; then
+        swupdateLog "HTTPS request failed"
         
-            if [ $curl_result -eq 0 ]; then
-                updateFWDownloadStatus "" "Failure" "" "Invalid Request" "" "" "$runtime" "Failed" "$DelayDownloadXconf"
-                eventManager $FirmwareStateEvent $FW_STATE_FAILED
-            fi
-        else
-            swupdateLog "HTTPS request success. Processing response.."
-            processJsonResponse $FILENAME
-            resp=$?
-            swupdateLog "processJsonResponse returned $resp"
-            if [ $resp -ne 0 ]; then
-                swupdateLog "processing response failed"    
-            fi
+        if [ $curl_result -eq 0 ]; then
+            updateFWDownloadStatus "" "Failure" "" "Invalid Request" "" "" "$runtime" "Failed" "$DelayDownloadXconf"
+            eventManager $FirmwareStateEvent $FW_STATE_FAILED
+        fi
+    else
+        swupdateLog "HTTPS request success. Processing response.."
+        processJsonResponse $FILENAME
+        resp=$?
+        swupdateLog "processJsonResponse returned $resp"
+        if [ $resp -ne 0 ]; then
+            swupdateLog "processing response failed"    
         fi
     fi
     return $resp    

@@ -22,6 +22,54 @@
 
 . /etc/include.properties
 
-echo "STATE RED RECOVERY, Initiating recovery software download"
-sh $RDK_PATH/deviceInitiatedFWDnld.sh 3 6 >> /opt/logs/swupdate.log 2>&1
+#Log framework to print timestamp and source script name
+swupdateLog()
+{
+    echo "`/bin/timestamp`: $0: $*"
+}
 
+echo "STATE RED RECOVERY, Initiating recovery software download"
+RDKVFW_UPGRADER=$(tr181 Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.RDKFirmwareUpgrader.Enable 2>&1)
+if [ -z "$RDKVFW_UPGRADER" ]; then
+    RDKVFW_UPGRADER="false"
+fi
+
+DIRECTCDN=$(tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.SWDLDirect.Enable 2>&1)
+if [ -z "$DIRECTCDN" ]; then
+    DIRECTCDN="false"
+fi
+
+XCONF_BIN="/usr/bin/rdkvfwupgrader"
+SCRIPT_METHODE_DOWNLOAD="true"
+if [ "x$RDKVFW_UPGRADER" = "xtrue" ] && [ "$DIRECTCDN" != "true"  ]; then
+    if [ -f $XCONF_BIN ]; then
+        SCRIPT_METHODE_DOWNLOAD="false"
+    else
+        swupdateLog "Missing $XCONF_BIN, failover to script"
+    fi
+fi
+
+if [ "x$SCRIPT_METHODE_DOWNLOAD" = "xfalse" ]; then
+    sleep 3 # Added delay to exit previous process successfully
+    $XCONF_BIN "3" "6" >> /opt/logs/swupdate.log 2>&1 &
+    sleep 1
+    rdkvpid=`pidof rdkvfwupgrader`
+    swupdateLog "rdkvpid=$rdkvpid"
+    wait $rdkvpid
+    result=$?
+    if [ $result -eq 1 ]; then
+        swupdateLog "rdkvfwupgrader return 1 so exiting"
+        exit 0
+    fi
+    if [ $result -ne 0 ]; then
+        swupdateLog "curl_result = $result, failover to script"
+        swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
+        sh $RDK_PATH/deviceInitiatedFWDnld.sh 3 6 >> /opt/logs/swupdate.log 2>&1 &
+        exit 0
+    else
+        swupdateLog "Download return curl_result=$result"
+        exit 0
+    fi
+else
+    sh $RDK_PATH/deviceInitiatedFWDnld.sh 3 6 >> /opt/logs/swupdate.log 2>&1
+fi

@@ -40,8 +40,11 @@ fi
 
 touch /tmp/.xre-dumpinprogress
 
-daemonarr=(xre-receiver wpeframework)
-daemonlogarr=(${log_prefix}/receiver.log ${log_prefix}/wpeframework.log)
+daemonarr=(wpeframework)
+daemonlogarr=(${log_prefix}/wpeframework.log)
+
+xrereceiverlist=(xre-receiver xre-webkit-logging)
+xrereceiverlogname="${log_prefix}/receiver.log"
 
 if [ ! -f /tmp/.xre-dump_application_log ]; then
 	nice -n 19 dmesg -c >> ${log_prefix}/xre.log
@@ -111,6 +114,16 @@ for ((i=${#daemonarr[@]}; i >= 0; i--)); do
         fi
         logunit "-xu ${daemonarr[$i]}" ${daemonlogarr[$i]}
 done
+
+xrereceiverunits=""
+for ((xrereceiverunit=${#xrereceiverlist[@]}; xrereceiverunit >= 0; xrereceiverunit--)); do
+    if [ "x${xrereceiverlist[$xrereceiverunit]}" == "x" ];then
+        continue
+    fi
+    preunit=$xrereceiverunits
+    xrereceiverunits="$preunit -u ${xrereceiverlist[$xrereceiverunit]} "
+done
+logunit "$xrereceiverunits" $xrereceiverlogname
 
 rm -f  /tmp/.xre-dumpinprogress
 exit 0

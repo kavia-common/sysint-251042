@@ -88,7 +88,7 @@ if [ "$RFC_ENABLE_WEBKIT_INSPECTOR" == "true" ] || [ "$BUILD_TYPE" != "prod" ]; 
     get_interface_type $iface
     iface_type=$?
 
-    RWI_PORTS=(9224 10000 10001 10002 10003)
+    RWI_PORTS=(9224 10000 10001 10002 10003 10004)
 
     if [ 1 -le $iface_type ] && [ $iface_type -le 4 ] ;then
         rfcLogging "$iface is a valid interface !!"

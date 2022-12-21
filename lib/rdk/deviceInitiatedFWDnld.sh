@@ -539,6 +539,10 @@ checkAndEnterStateRed()
         rm -f $HTTP_CDL_FLAG
         updateFWDownloadStatus "" "Failure" "" "TLS/SSL Error" "" "" "$runtime" "Failed" "$DelayDownloadXconf"
         touch $stateRedFlag
+        if [ -f $stateRedFlag ]; then 
+             tlsLog "checkAndEnterStateRed: State Red Recovery Flag Set!!!"
+             tlsLog "checkAndEnterStateRed: Triggering State Red Firmware download Service!!!"
+        fi
         exit 1
     ;;
     esac
@@ -810,6 +814,7 @@ sendTLSCodebigRequest()
         fi
         eval $CURL_CMD > $HTTP_CODE
         TLSRet=$?
+        FQDN=`echo "$CB_SIGNED_REQUEST"|awk -F/ '{print $3}'`
         if [ $TLSRet -eq 6 ]; then
             t2CountNotify "xconf_couldnt_resolve"
         fi
@@ -854,7 +859,7 @@ sendTLSCodebigRequest()
             eval $CURL_CMD &> $CURL_PROGRESS
         fi
         TLSRet=$?
-        
+        FQDN=`echo "$serverUrl" | awk -F/ '{print $3}'`
     fi
     if [ -f $CURL_PROGRESS ]; then
         cat $CURL_PROGRESS >> $FWDL_LOG_FILE
@@ -871,7 +876,8 @@ sendTLSCodebigRequest()
     
     case $TLSRet in
     35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-        tlsLog "HTTPS $TLS failed to connect to Codebig $1 server with curl error code $TLSRet"
+        tlsLog "CERTERR, DCDL, $TLSRet, $FQDN"
+        t2ValNotify "certerr_split" "DCDL, $TLSRet, $FQDN"
     ;;
     esac
     swupdateLog "Curl return code : $TLSRet"
@@ -912,6 +918,7 @@ sendTLSRequest()
                     fi
                     eval $CURL_CMD > $HTTP_CODE
                     TLSRet=$?
+                    FQDN=`echo "$CLOUD_URL" | awk -F/ '{print $3}'`
                 elif  [ "$1" == "SSR" ]; then
                     CURL_CMD="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
                     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
@@ -933,8 +940,19 @@ sendTLSRequest()
                         eval $FULL_IMG_CURL_CMD > $HTTP_CODE
 		    fi
                     TLSRet=$?
+                    FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
                 else
                     stateRedlog "Error: State Red Valid [$1] Configuation value not passed"
+                fi
+                stateRedlog "State Red Recovery curl return code: $TLSRet"
+                case $TLSRet in
+                35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
+                     tlsLog "CERTERR, StateRed, $TLSRet, $FQDN"
+                     t2ValNotify "certerr_split" "StateRed, $TLSRet, $FQDN"
+                ;;
+                esac
+                if [ "0x$TLSRet" == "0x0" ] ; then
+                    tlsLog "StateRed Recovery Successful!!"
                 fi
             else
                 stateRedlog "Error: State Red Recovery config not found"
@@ -975,6 +993,7 @@ sendTLSRequest()
         fi
         eval $CURL_CMD > $HTTP_CODE
         TLSRet=$?
+        FQDN=`echo "$CLOUD_URL" | awk -F/ '{print $3}'`
         if [ $TLSRet -eq 6 ]; then 
            t2CountNotify "xconf_couldnt_resolve" 
         fi
@@ -1017,7 +1036,6 @@ sendTLSRequest()
                CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
             fi
         fi
-
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
            CURL_CMD="$CURL_CMD --cert-status"
         fi
@@ -1051,6 +1069,7 @@ sendTLSRequest()
             fi
         fi
         TLSRet=$?
+        FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
     fi
     if [ -f $CURL_PROGRESS ]; then
         cat $CURL_PROGRESS >> $FWDL_LOG_FILE
@@ -1081,15 +1100,19 @@ sendTLSRequest()
                    swupdateLog "CURL_CMD: `echo "$FULL_IMG_CURL_CMD" | sed 's/devicecert_1.*-connect/devicecert_1.pk12<masked>--connect/' | sed 's/staticXpkiCr.*connect/staticXpkiCrt.pk12<masked>--connect/'`"
                    eval $FULL_IMG_CURL_CMD >> $FWDL_LOG_FILE 2>&1
                    TLSRet=$?
+                   FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
                fi
            fi
         fi
     fi
-    case $TLSRet in
-    35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-        tlsLog "HTTPS $TLS failed to connect to $1 server with curl error code $TLSRet"
-    ;;
-    esac
+    if [ "0x$stateRed" != "0x1" ]; then
+        case $TLSRet in
+        35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
+              tlsLog "CERTERR, DCDL, $TLSRet, $FQDN"
+              t2ValNotify "certerr_split" "DCDL, $TLSRet, $FQDN"
+        ;;
+        esac
+    fi
     swupdateLog "Curl return code : $TLSRet"
     if [ "0xTLSRet" != "0x0" ]; then
         checkAndEnterStateRed $TLSRet

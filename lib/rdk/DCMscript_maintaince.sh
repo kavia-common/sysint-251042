@@ -39,6 +39,10 @@ if [ ! -f /etc/os-release ]; then
     IARM_EVENT_BINARY_LOCATION=/usr/local/bin
 fi
 
+if [ -f /lib/rdk/t2Shared_api.sh ]; then
+    source /lib/rdk/t2Shared_api.sh
+fi
+
 eventSender()
 {
     if [ -f $IARM_EVENT_BINARY_LOCATION/IARM_event_sender ];
@@ -50,6 +54,10 @@ DCM_LOG_FILE="$LOG_PATH/dcmscript.log"
 
 dcmLog() {
     echo "`/bin/timestamp`: $0: $*" >> $DCM_LOG_FILE
+}
+
+tlsLog() {
+    echo  "`/bin/timestamp`: $0: $*" >> $LOG_PATH/tlsError.log
 }
 
 T2_ENABLE=`tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.Telemetry.Enable 2>&1`
@@ -409,10 +417,12 @@ sendTLSDCMCodebigRequest()
     dcmLog "CURL_CMD: $CURL_CMD"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$CB_SIGNED_REQUEST" | awk -F/ '{print $3}'`
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            echo "HTTPS $TLS failed to connect to Codebig DCM server with curl error code $TLSRet" >> $LOG_PATH/tlsError.log
+            tlsLog "CERTERR, MAINT_DCM, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "MAINT_DCM, $TLSRet, $FQDN"
             ;;
     esac
     dcmLog "Curl return code : $TLSRet"
@@ -450,10 +460,12 @@ sendTLSDCMRequest()
     dcmLog "$msg_tls_source CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<hidden key> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<hidden key> -w#g'`"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$HTTPS_URL" | awk -F/ '{print $3}'`
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            echo "HTTPS with $msg_tls_source for $TLS failed to connect to XCONF server with curl error code $TLSRet" >> $LOG_PATH/tlsError.log
+            tlsLog "CERTERR, MAINT_DCM, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "MAINT_DCM, $TLSRet, $FQDN"
             ;;
 
     esac

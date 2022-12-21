@@ -77,7 +77,7 @@ swupdateLog()
 
 tlsLog()
 {
-    echo "$0: $*" >> $TLS_LOG_FILE
+    echo "`/bin/timestamp`: $0: $*" >> $TLS_LOG_FILE
 }
 
 IsDirectBlocked()
@@ -222,6 +222,7 @@ sendTLSRequestForImageDownload()
         else
            cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
         fi
+        FQDN=`echo "$cbSignedURL" | awk -F/ '{print $3}'`
     else
         #RDK-32180: Use mTLS for Xconf/SSR Interaction for BLE Remote Control Firmware Upgrade
         if [ "$mTlsXConfDownload" == "true" ]; then
@@ -245,9 +246,11 @@ sendTLSRequestForImageDownload()
 
     eval $cmd > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$URL" | awk -F/ '{print $3}'`
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "HTTPS $TLS failed to connect to SSR server with curl error code $TLSRet" >> $LOG_PATH/tlsError.log
+            tlsLog "CERTERR, PCDL, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "PCDL, $TLSRet, $FQDN"
         ;;
     esac
     swupdateLog "Curl download return code : $TLSRet"

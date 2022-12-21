@@ -36,6 +36,10 @@ else
     fi
 fi
 
+if [ -f /lib/rdk/t2Shared_api.sh ]; then
+      source /lib/rdk/t2Shared_api.sh
+fi
+
 # initialize partnerId
 if [ -f $RDK_PATH/getPartnerId.sh ]; then
     . $RDK_PATH/getPartnerId.sh
@@ -51,6 +55,17 @@ if [ -f $RDK_PATH/getAccountId.sh ]; then
     . $RDK_PATH/getAccountId.sh
 fi
 
+#Set logs folder
+if [ -z $LOG_PATH ]; then
+    LOG_PATH="/opt/logs/"
+fi
+
+TLS_LOG_FILE="$LOG_PATH/tlsError.log"
+
+tlsLog()
+{
+    echo "`/bin/timestamp`: $0: $*" >> $TLS_LOG_FILE
+}
 
 ## RETRY DELAY in secs
 RETRY_COUNT_XCONF=0
@@ -324,12 +339,14 @@ sendTLSCodebigRequest()
 
     fi
     TLSRet=$?
+    FQDN=`echo "$CB_SIGNED_REQUEST" |awk -F/ '{print $3}'`
     if [ -f $CURL_PROGRESS ]; then
         rm $CURL_PROGRESS
     fi
     case $TLSRet in
     35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-        echo "HTTPS $TLS failed to connect to Codebig $1 server with curl error code $TLSRet" >> $LOG_PATH/tlsError.log
+        tlsLog "CERTERR, ACDL, $TLSRet, $FQDN"
+        t2ValNotify "certerr_split" "ACDL, $TLSRet, $FQDN"
     ;;
     esac
     echo "Curl return code : $TLSRet"
@@ -386,12 +403,14 @@ sendTLSRequest()
 
     fi
     TLSRet=$?
+    FQDN=`echo "$CLOUD_URL" | awk -F/ '{print $3}'`
     if [ -f $CURL_PROGRESS ]; then
         rm $CURL_PROGRESS
     fi 
     case $TLSRet in
     35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-        echo "HTTPS $TLS failed to connect to $1 server with curl error code $TLSRet" >> $LOG_PATH/tlsError.log
+        tlsLog "CERTERR, ACDL, $TLSRet, $FQDN"
+        t2ValNotify "certerr_split" "ACDL, $TLSRet, $FQDN"
     ;;
     esac
     echo "Curl return code : $TLSRet"

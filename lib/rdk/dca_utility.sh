@@ -29,6 +29,10 @@
 # initialize accountId
 . $RDK_PATH/getAccountId.sh
 
+if [ -f /lib/rdk/t2Shared_api.sh ]; then
+        source /lib/rdk/t2Shared_api.sh
+fi
+
 T2_0_APP="telemetry2_0"
 # Input for random sleep time calculation
 sleep_time=$1
@@ -458,6 +462,7 @@ sendDirectTelemetryRequest()
         CURL_CMD="curl $TLS$cert -w '%{http_code}\n' -H \"Accept: application/json\" -H \"Content-type: application/json\" -X POST -d '$1' -o \"$HTTP_FILENAME\" \"$DCA_UPLOAD_URL\" --cert-status --connect-timeout $CURL_TIMEOUT -m $CURL_TIMEOUT"
         HTTP_CODE=`curl $TLS$cert -w '%{http_code}\n' -H "Accept: application/json" -H "Content-type: application/json" -X POST -d  "$1" -o "$HTTP_FILENAME" "$DCA_UPLOAD_URL" --cert-status --connect-timeout $CURL_TIMEOUT -m $CURL_TIMEOUT`
         TLSRet=$?
+        FQDN=`echo "$DCA_UPLOAD_URL" | awk -F/ '{print $3}'`
     elif [ "$mTLS_RPI" == "true" ] ; then
         dcaLog " RPI_DCA_CURL_IN_PROGRESS"
         CURL_CMD="curl --cert-type pem --key /tmp/xconf-file.tmp --cert /etc/ssl/certs/refplat-xconf-cpe-clnt.xcal.tv.cert.pem -w '%{http_code}\n' -H \"Accept: application/json\" -H \"Content-type: application/json\" -X POST -d '$1' -o \"$HTTP_FILENAME\" \"$DCA_UPLOAD_URL\" --connect-timeout $CURL_TIMEOUT -m $CURL_TIMEOUT"
@@ -466,14 +471,16 @@ sendDirectTelemetryRequest()
         CURL_CMD="curl $TLS$cert -w '%{http_code}\n' -H \"Accept: application/json\" -H \"Content-type: application/json\" -X POST -d '$1' -o \"$HTTP_FILENAME\" \"$DCA_UPLOAD_URL\" --connect-timeout $CURL_TIMEOUT -m $CURL_TIMEOUT"
         HTTP_CODE=`curl $TLS$cert -w '%{http_code}\n' -H "Accept: application/json" -H "Content-type: application/json" -X POST -d  "$1" -o "$HTTP_FILENAME" "$DCA_UPLOAD_URL" --connect-timeout $CURL_TIMEOUT -m $CURL_TIMEOUT`
         TLSRet=$?
+        FQDN=`echo "$DCA_UPLOAD_URL" | awk -F/ '{print $3}'`
     fi
  
     dcaLog "dca$2: CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<masked> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<masked> -w#g'`"
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "dca$2: HTTPS $TLS failed to connect to telemetry service with curl error code $TLSRet"
-	    ;;
+            tlsLog "CERTERR, DCA, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "DCA, $TLSRet, $FQDN"
+            ;;
     esac
     dcaLog  "Curl return code : $TLSRet"
     rm -rf $ID

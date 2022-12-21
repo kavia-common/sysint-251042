@@ -35,6 +35,10 @@ if [ -f /etc/telemetry2_0.properties ]; then
     . /etc/telemetry2_0.properties
 fi
 
+if [ -f /lib/rdk/t2Shared_api.sh ]; then
+        source /lib/rdk/t2Shared_api.sh
+fi
+
 T2_ENABLE=`tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.Telemetry.Enable 2>&1`
 
 # exit if an instance is already running
@@ -447,10 +451,12 @@ sendTLSDCMCodebigRequest()
     dcmLog "CURL_CMD: $CURL_CMD"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$CB_SIGNED_REQUEST" | awk -F/ '{print $3}'`
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "HTTPS $TLS failed to connect to Codebig DCM server with curl error code $TLSRet"
+            tlsLog "CERTERR, DCM, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "DCM, $TLSRet, $FQDN"
             ;;
     esac
     dcmLog "Curl return code : $TLSRet"
@@ -504,10 +510,12 @@ sendTLSDCMRequest()
     dcmLog "$msg_tls_source CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<hidden key> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<hidden key> -w#g'`"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$HTTPS_URL" | awk -F/ '{print $3}'`
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "HTTPS with $msg_tls_source for $TLS failed to connect to XCONF server with curl error code $TLSRet"
+            tlsLog "CERTERR, DCM, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "DCM, $TLSRet, $FQDN"
             ;;
 
     esac

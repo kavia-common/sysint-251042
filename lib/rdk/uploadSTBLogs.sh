@@ -89,7 +89,7 @@ uploadLog() {
 }
 
 tlsLog() {
-    echo "$0: $*" >> $TLS_LOG_FILE
+    echo "`/bin/timestamp`: $0: $*" >> $TLS_LOG_FILE
 }
 
 # we limit the attempt to 1 when called as a part of logupload before deepsleep
@@ -395,9 +395,11 @@ logTLSError ()
 {
     TLSRet=$1
     server=$2
+    fqdn=$3
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "HTTPS $TLS failed to connect to $server server with curl error code $TLSRet"
+            tlsLog "CERTERR, STBLogUL, $TLSRet, $fqdn"
+            t2ValNotify "certerr_split" "STBLogUL, $TLSRet, $fqdn"
             ;;
     esac
 }
@@ -420,8 +422,9 @@ sendTLSSSRCodebigRequest()
     uploadLog "CURL_CMD: $CURL_CMD"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$POST_URL"|awk -F/ '{print $3}'`
 
-    logTLSError $TLSRet "Codebig SSR"
+    logTLSError $TLSRet "Codebig SSR" $FQDN
     uploadLog "Curl return code : $TLSRet"
 }
 
@@ -481,8 +484,9 @@ sendTLSSSRRequest()
     uploadLog "CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<hidden key> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<hidden key> -w#g'`"
     eval $CURL_CMD > $HTTP_CODE
     TLSRet=$?
+    FQDN=`echo "$CLOUD_URL" |awk -F/ '{print $3}'`
 
-    logTLSError $TLSRet "SSR"
+    logTLSError $TLSRet "SSR" $FQDN
     uploadLog "Connect with $msg_tls_source Curl return code : $TLSRet"
 }
 
@@ -711,7 +715,8 @@ HttpLogUpload()
 
         eval $CURL_CMD > $HTTP_CODE
         ret=$?
-        logTLSError $ret "S3"
+	FQDN=`echo "$NewUrl"|awk -F/ '{print $3}'`
+        logTLSError $ret "S3" $FQDN
         http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
         rm $FILENAME
         # Curl ret and http_code

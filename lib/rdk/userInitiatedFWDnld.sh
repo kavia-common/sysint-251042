@@ -36,6 +36,10 @@ if [ -f $RDK_PATH/rfcOverrides.sh ]; then
     . $RDK_PATH/rfcOverrides.sh
 fi
 
+if [ -f $RDK_PATH/t2Shared_api.sh ]; then
+    source $RDK_PATH/t2Shared_api.sh
+fi
+
 LOG_FILE=$LOG_PATH/"swupdate.log"
 TLS_LOG_FILE="$LOG_PATH/tlsError.log"
 
@@ -176,7 +180,11 @@ checkAndEnterStateRed()
         rm -f $DIRECT_BLOCK_FILENAME
         rm -f $CB_BLOCK_FILENAME
         touch $stateRedFlag
-        tlsLog "checkAndEnterStateRed: Curl SSL/TLS error ($curlReturnValue). Set state Red and Exit"
+        swupdateLog "checkAndEnterStateRed: Curl SSL/TLS error ($curlReturnValue). Set state Red and Exit"
+        if [ -f $stateRedFlag ]; then 
+             tlsLog "checkAndEnterStateRed: State Red Recovery Flag Set!!!"
+             tlsLog "checkAndEnterStateRed: Triggering State Red Recovery Service!!!"
+        fi
         exit 1
     ;;
     esac
@@ -335,11 +343,13 @@ sendTLSRequest()
     eval $CURL_CMD > $HTTP_CODE
 
     TLSRet=$?
+    FQDN=`echo "$imageHTTPURL" | awk -F/ '{printf $3}'`
     swupdateLog "Curl return code : $TLSRet"
     
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
-            tlsLog "HTTPS $TLS failed to connect to server with curl error code $TLSRet"
+            tlsLog "CERTERR, UCDL, $TLSRet, $FQDN"
+            t2ValNotify "certerr_split" "UCDL, $TLSRet, $FQDN"
         ;;
 
     esac

@@ -26,10 +26,9 @@ Requires=moca.service
 Type=simple
 Restart=on-failure
 RestartSec=5s
-Environment=DEFAULT_MOCA_IFACE_IP=192.168.18.10
 EnvironmentFile=/etc/device.properties
 ExecStartPre=/sbin/ifconfig ${MOCA_INTERFACE}:0 ${DEFAULT_MOCA_IFACE_IP} up
-ExecStart=/sbin/udhcpc -i ${MOCA_INTERFACE}:0 -p /tmp/udhcpc.${MOCA_INTERFACE}:0.pid --foreground
+ExecStart=/bin/sh -c '/lib/rdk/virtual-moca-iface.sh'
 ExecStop=/sbin/ifconfig ${MOCA_INTERFACE}:0 down
 
 [Install]

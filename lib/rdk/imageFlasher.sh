@@ -20,9 +20,10 @@
 #
 
 . /etc/device.properties
-
-export PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/sbin:/usr/local/lighttpd/sbin:/usr/local/sbin
-export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Qt/lib:/usr/local/lib
+if [ ! "$DEVICE_NAME" == "XiOne" ]; then
+    export PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/sbin:/usr/local/lighttpd/sbin:/usr/local/sbin
+    export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Qt/lib:/usr/local/lib
+fi
 
 # input arguments
 PROTO=$1
@@ -39,12 +40,17 @@ if [ ! $UPGRADE_FILE ];then echo "Missing the image file..!"; exit -2;fi
 if [ ! $REBOOT_FLAG ] && [  "$DEVICE_TYPE" != "mediaclient" ];then echo "Missing the reboot flag..!"; exit -2;fi
 
 ret=1
-
 if [ "$DEVICE_TYPE" == "mediaclient" ]; then
     if [ -f /usr/bin/FlashApp ];then
-        # Flashing the image
-        echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE"
-        /usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE
+        # Flashing the image 
+        # XiOne Specific Flashing
+        if [ "$DEVICE_NAME" == "XiOne" ]; then
+            echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION/$UPGRADE_FILE"
+            /usr/bin/FlashApp "$DOWNLOAD_LOCATION/$UPGRADE_FILE" >> /opt/logs/swupdate.log 2>&1
+        else
+            echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE"
+            /usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE
+        fi
         ret=$?
     else
         echo "FlashApp Utility is missing"

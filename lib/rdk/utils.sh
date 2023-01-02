@@ -269,10 +269,14 @@ checkIpDefaultRoute()
 
 getDeviceBluetoothMac()
 {
-    bluetooth_mac="00:00:00:00:00:00"
-    hash hcitool >/dev/null 2>&1
-    if [ $? -eq 0 ] ; then
-        bluetooth_mac=`hcitool dev |grep hci |cut -d$'\t' -f3|tr -d '\r\n'`
+    if [ ! "$DEVICE_NAME" == "XiOne" ]; then
+        bluetooth_mac="00:00:00:00:00:00"
+        hash hcitool >/dev/null 2>&1
+        if [ $? -eq 0 ] ; then
+            bluetooth_mac=`hcitool dev |grep hci |cut -d$'\t' -f3|tr -d '\r\n'`
+        fi
+    else
+        bluetooth_mac=`emmc_read_util bluetoothmac | awk 'NR==4'`
     fi
     echo $bluetooth_mac
 }
@@ -304,4 +308,20 @@ flushLogger()
         # Separate journald logs to files
         nice -n 19 /lib/rdk/dumpLogs.sh
     fi
+}
+
+getWiFiMacAddress()
+{
+    WiFiMac=`emmc_read_util wifimac | awk 'NR==4'`
+    echo $WiFiMac
+}
+getMacAddress()
+{
+    MacAddress=`emmc_read_util devicemac | awk 'NR==4'`
+    echo $MacAddress
+}
+getRf4ceMacAddress()
+{
+    rf4ce_mac=`emmc_read_util rf4cemac | awk 'NR==4'`
+    echo $rf4ce_mac
 }

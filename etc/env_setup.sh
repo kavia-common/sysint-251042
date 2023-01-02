@@ -18,11 +18,21 @@
 # limitations under the License.
 ##
 #
-
 alias reboot='/sbin/reboot'
 alias ps='ps -ef'
 alias tftp='tftp -b 8192'
 alias top='top -n 1 -b -s'
 alias sync='sync'
 alias date='date -u'
-alias journalctl='journalctl --utc'
+
+/bin/journalctl --help | grep -qw "\-\-utc"
+
+# store exit status of grep
+# if found grep will return 0 exit status
+# if not found, grep will return a nonzero exit status
+status=$?
+
+if test $status -eq 0
+then
+    alias journalctl='journalctl --utc'
+fi

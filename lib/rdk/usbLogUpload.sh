@@ -101,6 +101,7 @@ USB_LOG_FILE="$USB_LOG/$LOG_FILE"
 
 echo "ARCHIVE AND COMPRESS TO $USB_LOG_FILE " >> $LOG_PATH/dcmscript.log
 tar -zcvf $USB_LOG_FILE * >> $LOG_PATH/dcmscript.log 2>&1
+echo $USB_LOG_FILE
 
 retVal=$?
 

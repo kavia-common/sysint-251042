@@ -201,7 +201,11 @@ getCodebigSignedURL()
 #Common for both Direct communication and Codebig communication
 sendTLSRequestForImageDownload()
 {
-    URL="$upgrade_location/$firmware_version.tgz"
+    if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ]; then
+        URL="$firmware_url"
+    else
+        URL="$upgrade_location/$firmware_version.tgz"
+    fi
     # check whether communication is codebig. if codebig, then gets the signed URL and authorization header
     EnableOCSPStapling="/tmp/.EnableOCSPStapling"
     EnableOCSP="/tmp/.EnableOCSPCA"
@@ -225,7 +229,7 @@ sendTLSRequestForImageDownload()
         FQDN=`echo "$cbSignedURL" | awk -F/ '{print $3}'`
     else
         #RDK-32180: Use mTLS for Xconf/SSR Interaction for BLE Remote Control Firmware Upgrade
-        if [ "$mTlsXConfDownload" == "true" ]; then
+        if [ "$mTlsXConfDownload" == "true" ] && [ "$direct_CDN" != "true" ]; then
             swupdateLog "Peripheral Upgrade requires Mutual Authentication"
             if [ "$LONG_TERM_CERT" == "true" ]; then
                 CERT=`getMtlsCreds deviceInitiatedFWDnld.sh /etc/ssl/certs/cpe-clnt.xcal.tv.cert.pem /tmp/uydrgopwxyem`
@@ -235,7 +239,11 @@ sendTLSRequestForImageDownload()
             swupdateLog "Peripheral Upgrade MTLS creds fetched"
             cmd="curl $TLS$CERT --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
         else
-            cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
+            if [ $CDL_SERVER_OVERRIDE = 1 ]; then
+                cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
+            else
+                cmd="curl --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
+            fi
         fi
 
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
@@ -312,6 +320,8 @@ getPeripheralFirmwares()
     peripheral_firmwares=$2
     TLS="--tlsv1.2"
     UseCodebig=$3
+    direct_CDN=$4
+    CDL_SERVER_OVERRIDE=$5
     count=1
     currentversions=`cat $CURRENT_PERIPHERAL_VERSION`
     cloud_fw_is_lower_version=0
@@ -320,7 +330,12 @@ getPeripheralFirmwares()
         previous_downloadversions=`cat $DOWNLOADED_PERIPHERAL_VERSION`
     fi
     swupdateLog "getPeripheralFirmwares(): Received DL request for = $peripheral_firmwares"
-    firmware_version=`echo $peripheral_firmwares | cut -d "," -f1`
+    if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ]; then
+        firmware_url=`echo $upgrade_location | cut -d "," -f1`
+        firmware_version=`echo $firmware_url | cut -d '/' -f 5 | cut -d '?' -f 1 | rev | cut -d '.' -f 2- | rev`
+    else
+        firmware_version=`echo $peripheral_firmwares | cut -d "," -f1`
+    fi
     swupdateLog "getPeripheralFirmwares(): Current FW = $currentversions"
     swupdateLog "getPeripheralFirmwares(): FW to be downloaded =  $firmware_version"
 
@@ -516,7 +531,12 @@ getPeripheralFirmwares()
         fi
 
         count=`expr $count + 1`
-        firmware_version=`echo $peripheral_firmwares | cut -d "," -f$count`
+        if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ]; then
+            firmware_url=`echo $upgrade_location | cut -d "," -f$count`
+            firmware_version=`echo $firmware_url | cut -d '/' -f 5 | cut -d '?' -f 1 | rev | cut -d '.' -f 2- | rev`
+        else
+            firmware_version=`echo $peripheral_firmwares | cut -d "," -f$count`
+        fi
         swupdateLog "getPeripheralFirmwares: Next FW to DL $firmware_version"
     done
     #send notification if atleast one download is successful

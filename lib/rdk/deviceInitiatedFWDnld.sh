@@ -182,6 +182,9 @@ fi
 ## PDRI image filename
 pdriFwVerInfo=""
 
+## Variable to check ci/prod xconf cdl
+CDL_SERVER_OVERRIDE=0
+
 ##RDKALL-966 Variables
 DelayDownloadXconf=0
 REBOOT_PENDING_DELAY=2
@@ -286,6 +289,9 @@ if [ -z "$RDKVFW_UPGRADER" ]; then
     RDKVFW_UPGRADER="false"
 fi
 
+# For Direct CDN using /firmware/stb interface
+direct_CDN=$(tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.SWDLDirect.Enable 2>&1)
+
 stateRedlog ()
 {
     echo "`Timestamp` : $*" >> "$STATE_RED_LOG_FILE"
@@ -373,6 +379,7 @@ if [ "$DEVICE_TYPE" != "mediaclient" ]; then
 fi
 
 if [ -f $PERSISTENT_PATH/swupdate.conf ] && [ $BUILD_TYPE != "prod" ] ; then
+    CDL_SERVER_OVERRIDE=1
     urlString=`grep -v '^[[:space:]]*#' $PERSISTENT_PATH/swupdate.conf`
     echo "$urlString" | grep -q -i "^http.*://"
     if [ $? -ne 0 ]; then
@@ -985,6 +992,11 @@ sendTLSRequest()
 
     elif [ "$1" == "XCONF" ]; then
         swupdateLog "Attempting $TLS connection to XCONF server"
+	if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ]; then
+            swupdateLog "CDL: firmwareDownloadServer: <cdn_direct>"
+        else
+            swupdateLog "CDL: firmwareDownloadServer: <ssr_indirect>"
+        fi
         if [ -f /lib/rdk/logMilestone.sh ];then
             sh /lib/rdk/logMilestone.sh "CONNECT_TO_XCONF_CDL"
         fi
@@ -1022,6 +1034,18 @@ sendTLSRequest()
         if [ $TLSRet -eq 6 ]; then 
            t2CountNotify "xconf_couldnt_resolve" 
         fi
+    elif [ "$1" == "DIR" ]; then
+        swupdateLog "Attempting Direct connection to CDN server"
+        CURL_CMD="curl --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -fgL -o $UPGRADE_FILE \"$imageHTTPURL\" > $HTTP_CODE"
+        if [ "$DEVICE_NAME" = "LLAMA" ] || [ "$DEVICE_NAME" = "XiOne" ] || [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
+           eval $CURL_CMD &> $CURL_PROGRESS &
+           echo "$!" > $CURL_PID_FILE
+           CurlPid=`cat $CURL_PID_FILE`
+           wait $CurlPid
+        else
+           eval $CURL_CMD &> $CURL_PROGRESS
+        fi
+        TLSRet=$?
     elif [ "$1" == "SSR" ]; then
         swupdateLog "Attempting $TLS connection to SSR server"
         if [ "$mTlsXConfDownload" == "true" ]; then
@@ -1262,17 +1286,29 @@ httpTLSDownload () {
     ret=1
     http_code="000"
 
-    swupdateLog "Trying to communicate with SSR via TLS server"
-    sendTLSRequest "SSR"
-    ret=$TLSRet
-    http_code=$(awk '{print $1}' $CURL_INFO)
-    swupdateLog "httpTLSDownload: SSR Image download ret : $ret"
+    if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ]; then
+	swupdateLog "Trying to communicate directly with CDN server"
+	sendTLSRequest "DIR"
+	ret=$TLSRet
+	http_code=$(awk '{print $1}' $CURL_INFO)
+	swupdateLog "httpTLSDownload: Direct CDN Image download ret : $ret"
+    else
+        swupdateLog "Trying to communicate with SSR via TLS server"
+        sendTLSRequest "SSR"
+        ret=$TLSRet
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        swupdateLog "httpTLSDownload: SSR Image download ret : $ret"
+    fi
     if [ $ret -ne 0 ]; then
         rm -rf $DIFW_PATH/$UPGRADE_FILE
     fi
    
     if [ $ret -ne 0 ] || [ "$http_code" != "200" -a "$http_code" != "206" ] ; then
-       swupdateLog "Failed to download image from normal SSR code download server with ret:$ret, httpcode:$http_code"
+       if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+           swupdateLog "Failed to download image from direct CDN server with ret:$ret, httpcode:$http_code"
+       else
+           swupdateLog "Failed to download image from normal SSR code download server with ret:$ret, httpcode:$http_code"
+       fi
        if [ "$DEVICE_TYPE" == "mediaclient" ]; then
           if [ "x$http_code" = "x000" ]; then
 	     failureReason="Image Download Failed - Unable to connect"
@@ -1666,7 +1702,11 @@ imageDownloadToLocalServer ()
         ret=$?
     elif [ $UPGRADE_PROTO -eq 2 ]; then
         # Change to support whether full http URL
-        imageHTTPURL="$UPGRADE_LOCATION/$UPGRADE_FILE"  
+        if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ]; then
+	    imageHTTPURL="$UPGRADE_LOCATION"
+	else
+            imageHTTPURL="$UPGRADE_LOCATION/$UPGRADE_FILE"  
+	fi 
         swupdateLog "IMAGE URL= $imageHTTPURL"
         echo "$imageHTTPURL" > $DnldURLvalue
         httpDownload
@@ -1899,6 +1939,7 @@ getServURL()
             urlString=""
         else
             echo $urlString
+            CDL_SERVER_OVERRIDE=1
             return
         fi
     fi
@@ -1906,18 +1947,27 @@ getServURL()
     urlString=`tr181 -D Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.FWUpdate.AutoExcluded.XconfUrl 2>&1 > /dev/null`
     if [ "$urlString" ] && [ $buildType != "prod" ] ; then
         CLOUD_URL=$urlString
+        CDL_SERVER_OVERRIDE=1
     else
         case $buildType in
         "qa" )
             # QA server URL
             CLOUD_URL="$DEVXCONF_URL";;
         * )
-            CLOUD_URL="https://${XCONF_URL}/xconf/swu/stb/";;   # Pdn server URL
+            if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+                CLOUD_URL="https://${XCONF_URL}/xconf/firmware/stb/"
+            else
+		CLOUD_URL="https://${XCONF_URL}/xconf/swu/stb/"
+	    fi;;
         esac
 
         urlString=$(tr181Set Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Bootstrap.XconfUrl 2>&1 > /dev/null)
         if [ "$urlString" ]; then
-            CLOUD_URL="$urlString/xconf/swu/stb"
+            if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+		    CLOUD_URL="$urlString/xconf/firmware/stb"
+	    else
+                    CLOUD_URL="$urlString/xconf/swu/stb"
+	    fi
         fi
     fi
     echo $CLOUD_URL
@@ -1965,11 +2015,21 @@ checkAndTriggerPDRIUpgrade ()
         if [[ "$cloudPDRIVersion" != *.bin ]]; then
             cloudPDRIVersion=$cloudPDRIVersion.bin
         fi
-        imageDownloadToLocalServer $cloudFWLocation $cloudPDRIVersion $rebootFlag $protocol "pdri"
-        ret=$?
-        if [ $ret -eq 0 ] && [ "$http_code" = "200" -o "$http_code" = "206" ]; then
-            invokeImageFlasher $cloudFWLocation $cloudPDRIVersion $rebootFlag $protocol "pdri"
+        if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+            imageDownloadToLocalServer $cloudPDRIURL $cloudPDRIVersion $rebootFlag $protocol "pdri"
             ret=$?
+        else
+            imageDownloadToLocalServer $cloudFWLocation $cloudPDRIVersion $rebootFlag $protocol "pdri"
+            ret=$?
+        fi
+        if [ $ret -eq 0 ] && [ "$http_code" = "200" -o "$http_code" = "206" ]; then
+            if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+                invokeImageFlasher $cloudPDRIURL $cloudPDRIVersion $rebootFlag $protocol "pdri"
+                ret=$?
+            else
+                invokeImageFlasher $cloudFWLocation $cloudPDRIVersion $rebootFlag $protocol "pdri"
+                ret=$?
+            fi
         fi
 
         if [[ "$cloudPDRIVersion" != *.bin ]]; then
@@ -2024,12 +2084,22 @@ triggerPCIUpgrade ()
         updateFWDownloadStatus "$cloudProto" "Triggered ECM download" "$cloudImmediateRebootFlag" "" "$dnldVersion" "$cloudFWFile" "$runtime" "" "$DelayDownloadXconf"
         resp=0     
     else
-        imageDownloadToLocalServer $cloudFWLocation $cloudFWFile $rebootFlag $protocol
-        resp=$?
+        if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ]; then
+	    imageDownloadToLocalServer $cloudFWURL $cloudFWFile $rebootFlag $protocol
+	    resp=$?
+        else
+            imageDownloadToLocalServer $cloudFWLocation $cloudFWFile $rebootFlag $protocol
+	    resp=$?
+	fi
     fi
     if [ $resp -eq 0 ] && [ "$http_code" = "200" -o "$http_code" = "206" ]; then
-        invokeImageFlasher $cloudFWLocation $cloudFWFile $rebootFlag $protocol
-        resp=$?
+        if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ]; then
+	    invokeImageFlasher $cloudFWURL $cloudFWFile $rebootFlag $protocol
+	    resp=$?
+	else
+            invokeImageFlasher $cloudFWLocation $cloudFWFile $rebootFlag $protocol
+	    resp=$?
+	fi
     fi  
      
     swupdateLog "upgrade method returned $resp"
@@ -2187,9 +2257,15 @@ checkForUpgrades ()
     if [ $peripheral_upgrade_status -ne 0 ]; then
         peripheral_upgrade_status=0
         if [ -f /etc/os-release ] && [ "$peripheralFirmwares" != "" ] && [ "$cloudProto" == "http" ]; then   
-            swupdateLog "Triggering Peripheral Download $cloudFWLocation $peripheralFirmwares $UseCodebig"
-            getPeripheralFirmwares "$cloudFWLocation" "$peripheralFirmwares" "$UseCodebig"
-            peripheral_upgrade_status=$?
+            if [ "$direct_CDN" = "true" ] && [ $CDL_SERVER_OVERRIDE != 1 ] && [ $UseCodebig -eq 0 ] ; then
+		swupdateLog "Triggering Peripheral Download with Direct CDN"
+	        getPeripheralFirmwares "$peripheralFirmwaresURL" "$peripheralFirmwares" "$UseCodebig" "$direct_CDN" "$CDL_SERVER_OVERRIDE"
+                peripheral_upgrade_status=$?
+	    else
+		swupdateLog "Triggering Peripheral Download $cloudFWLocation $peripheralFirmwares $UseCodebig"
+		getPeripheralFirmwares "$cloudFWLocation" "$peripheralFirmwares" "$UseCodebig" "$direct_CDN" "$CDL_SERVER_OVERRIDE"
+		peripheral_upgrade_status=$?
+	    fi
         else
             swupdateLog "Skipping Peripheral Download"
         fi
@@ -2212,14 +2288,17 @@ processJsonResponse()
 
     cloudFWFile=`grep firmwareFilename $OUTPUT | cut -d \| -f2`
     cloudFWLocation=`grep firmwareLocation $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    cloudFWURL=`grep firmware_URL $OUTPUT | cut -d \| -f2 | tr -d ' '`
     ipv6cloudFWLocation=`grep ipv6FirmwareLocation  $OUTPUT | cut -d \| -f2 | tr -d ' '`
     cloudFWVersion=`grep firmwareVersion $OUTPUT | cut -d \| -f2`
     DelayDownloadXconf=`grep delayDownload $OUTPUT | cut -d \| -f2`
     cloudProto=`grep firmwareDownloadProtocol $OUTPUT | cut -d \| -f2`          # Get download protocol to be used
     cloudImmediateRebootFlag=`grep rebootImmediately $OUTPUT | cut -d \| -f2`    # immediate reboot flag
-    peripheralFirmwares=`grep remCtrl $OUTPUT | cut -d "|" -f2 | tr '\n' ','`    # peripheral firmwares
+    peripheralFirmwares=`grep remCtrl $OUTPUT | grep -v URL | cut -d "|" -f2 | tr '\n' ','`    # peripheral firmwares
+    peripheralFirmwaresURL=`grep remCtrl $OUTPUT | grep URL | cut -d "|" -f2 | tr '\n' ','`    # peripheral firmwares URL
     dlCertBundle=$($JSONQUERY -f $FILENAME -p dlCertBundle)
-    cloudPDRIVersion=`grep additionalFwVerInfo $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    cloudPDRIVersion=`grep -w additionalFwVerInfo $OUTPUT | cut -d \| -f2 | tr -d ' '`
+    cloudPDRIURL=`grep additionalFwVerInfo_URL $OUTPUT | cut -d \| -f2 | tr -d ' '`
     rdmCatalogueVersion=$($JSONQUERY -f $FILENAME -p rdmCatalogueVersion)
     
     ipv4cloudFWLocation=$cloudFWLocation
@@ -2228,14 +2307,17 @@ processJsonResponse()
 
     swupdateLog "cloudFWFile: $cloudFWFile"
     swupdateLog "cloudFWLocation: $cloudFWLocation"
+    swupdateLog "cloudFWURL: $cloudFWURL"
     swupdateLog "ipv6cloudFWLocation: $ipv6cloudFWLocation"
     swupdateLog "cloudFWVersion: $cloudFWVersion"
     swupdateLog "cloudDelayDownload: $DelayDownloadXconf"
     swupdateLog "cloudProto: $cloudProto"
     swupdateLog "cloudImmediateRebootFlag: $cloudImmediateRebootFlag"
     swupdateLog "peripheralFirmwares: $peripheralFirmwares"
+    swupdateLog "peripheralFirmwaresURL: $peripheralFirmwaresURL"
     swupdateLog "dlCertBundle: $dlCertBundle"
     swupdateLog "cloudPDRIVersion: $cloudPDRIVersion"
+     swupdateLog "cloudPDRIURL: $cloudPDRIURL"
     swupdateLog "rdmCatalogueVersion: $rdmCatalogueVersion"
 
     # Check if xconf returned any bundles to update

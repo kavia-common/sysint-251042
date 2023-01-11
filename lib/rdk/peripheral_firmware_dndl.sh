@@ -80,6 +80,70 @@ tlsLog()
     echo "`/bin/timestamp`: $0: $*" >> $TLS_LOG_FILE
 }
 
+#Cert ops STB Red State recovery RDK-30717
+stateRedFlag="/tmp/stateRedEnabled"
+stateRedSprtFile="/lib/rdk/stateRedRecovery.sh"
+
+#isStateRedSupported; check if state red supported
+isStateRedSupported()
+{
+    stateRedSupport=0
+    if [ -f $stateRedSprtFile ]; then
+        stateRedSupport=1
+    else
+        stateRedSupport=0
+    fi
+    return $stateRedSupport
+}
+#isInStateRed state red status, if set ret 1
+#stateRed is local to function
+isInStateRed()
+{
+    stateRed=0
+    isStateRedSupported
+    stateSupported=$?
+    swupdateLog "peripheral_firmware_dndl.sh isInState"
+    if [ $stateSupported -eq 0 ]; then
+         return $stateRed
+    fi
+
+    if [ -f $stateRedFlag ]; then
+        stateRed=1
+    fi
+    return $stateRed
+}
+
+# checkAndEnterStateRed <curl return code> - enter state red on SSL related error code
+checkAndEnterStateRed()
+{
+    curlReturnValue=$1
+
+    isStateRedSupported
+    stateSupported=$?
+    if [ $stateSupported -eq 0 ]; then
+         return
+    fi
+
+    isInStateRed
+    stateRedflagset=$?
+    if [ $stateRedflagset -eq 1 ]; then
+        swupdateLog "checkAndEnterStateRed: Device State Red Recovery Flag already set"
+        return
+    fi
+
+    #Enter state red on ssl or cert errors
+    case $curlReturnValue in
+    35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
+        rm -f $DIRECT_BLOCK_FILENAME
+        rm -f $CB_BLOCK_FILENAME
+        touch $stateRedFlag
+        tlsLog "checkAndEnterStateRed: Curl SSL/TLS error ($curlReturnValue). Set state Red and Exit"
+        exit 1
+    ;;
+    esac
+}
+#ends Red state recovery
+
 IsDirectBlocked()
 {
     directret=0
@@ -93,6 +157,13 @@ IsDirectBlocked()
             swupdateLog "peri_firmware_dndl: Last direct failed blocking has expired, removing $DIRECT_BLOCK_FILENAME, allowing direct"
             rm -f $DIRECT_BLOCK_FILENAME
         fi
+    fi
+    #Cert ops STB Red State recovery RDK-30717
+    isInStateRed
+    redflagset=$?
+    if [ $redflagset -eq 1 ]; then
+       directret=0
+       swupdateLog "In red state red recovery, always try direct mtls connection"
     fi
     return $directret
 }
@@ -110,6 +181,13 @@ IsCodeBigBlocked()
             swupdateLog "peri_firmware_dndl: Last Codebig failed blocking has expired, removing $CB_BLOCK_FILENAME, allowing Codebig"
             rm -f $CB_BLOCK_FILENAME
         fi
+    fi
+    #Cert ops STB Red State recovery RDK-30717
+    isInStateRed
+    redflagset=$?
+    if [ $redflagset -eq 1 ]; then
+       codebigret=1
+       swupdateLog "In red state red recovery, always try direct mtls connection"
     fi
     return $codebigret
 }
@@ -218,8 +296,32 @@ sendTLSRequestForImageDownload()
             mTlsXConfDownload="true"
         fi
     fi
+    isInStateRed
+    stateRed=$?
+    if [ "0x$stateRed" == "0x1" ]; then
+        swupdateLog  "Peripheral Upgrade attempting MTLS connection to XCONF server"
 
-    if [ "$UseCodebig" -eq 1 ]; then
+        if [ -f /etc/ssl/certs/statered.pem ]; then
+            if [ ! -f /usr/bin/GetConfigFile ]; then
+                swupdateLog "Error: State Red GetConfigFile Not Found"
+                exit 127
+            fi
+            ID="/tmp/stateredidx"
+            if [ ! -f $ID ]; then
+                GetConfigFile $ID
+            fi
+            if [ -f $ID ]; then
+                cmd="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
+                swupdateLog "Peripheral Upgrade: State Red Recovery CURL_CMD: [$cmd]"
+            else
+                swupdateLog "Error: State Red Recovery config not found"
+                exit 127
+            fi
+        else
+            stateRedlog "Error: State Red Recovery, cert not found"
+            exit 127
+        fi
+    elif [ "$UseCodebig" -eq 1 ]; then
        getCodebigSignedURL
        if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
             cmd="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
@@ -268,7 +370,9 @@ sendTLSRequestForImageDownload()
         ;;
     esac
     swupdateLog "Curl download return code : $TLSRet"
-
+    if [ "0xTLSRet" != "0x0" ]; then
+        checkAndEnterStateRed $TLSRet
+    fi
     if [ -f "$ID" ];then
         rm -rf $ID
     else

@@ -316,7 +316,12 @@ provision_v2() {
   fi
 
   REPROVISION=false
+  FETCHCREDENTIALS=false
   for i in "$@"; do
+    if [ $i = "--fetchCredentials" ]; then
+      FETCHCREDENTIALS=true
+      break
+    fi
     if [ $i = "--reprovision" ]; then
       REPROVISION=true
       break
@@ -427,6 +432,7 @@ provision_v2() {
   printf "Current conditions:"
   printf " BOOTUP flag is ";  [ ! -z "$BOOTUP" ] && printf "present" || printf "not set"
   printf "; REPROVISION is ";  [ ! -z "$REPROVISION" ] && echo -n $REPROVISION || printf "not set"
+  printf "; FETCHCREDENTIALS is ";  [ ! -z "$FETCHCREDENTIALS" ] && echo -n $FETCHCREDENTIALS || printf "not set"
   printf "; RUN_MARKER is ";  [ ! -z "$RUN_MARKER" ] && echo -n $RUN_MARKER || printf "not set"
   echo ""
   if [ "$RUN_MARKER" = "true" ] || [ "$REPROVISION" = "true" ] || [ ! -z "$BOOTUP" ]; then

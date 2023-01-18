@@ -102,10 +102,29 @@ if [ ! -f $CERT_FILE -o ! -f $CA_FILE ]; then
 fi
 
 # Specify cert, CA file and verification method
+DEV_SAN=tstcpedev.xcal.tv
+PROD_SAN=tstcpeprod.xcal.tv
 echo "cert        = $CERT_FILE"          >> $STUNNEL_CONF_FILE
 echo "CAfile      = $CA_FILE"            >> $STUNNEL_CONF_FILE
 echo "verifyChain = yes"                 >> $STUNNEL_CONF_FILE
-echo "checkHost   = $JUMP_FQDN"          >> $STUNNEL_CONF_FILE
+SERVERTYPE=`tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Identity.DeviceType 2>&1`
+if [ ! -z "$SERVERTYPE" ]; then
+    if [ "$SERVERTYPE" == "TEST" ]; then
+        echo_t "STUNNEL: Device type is TEST"
+        t2CountNotify "SHORTS_DEVICE_TYPE_TEST"
+        echo "checkHost   = $JUMP_FQDN"        >> $STUNNEL_CONF_FILE
+        echo "checkHost   = $DEV_SAN"          >> $STUNNEL_CONF_FILE
+    else
+        echo_t "STUNNEL: Device type is PROD"
+        t2CountNotify "SHORTS_DEVICE_TYPE_PROD"
+        echo "checkHost   = $JUMP_FQDN"        >> $STUNNEL_CONF_FILE
+        echo "checkHost   = $PROD_SAN"         >> $STUNNEL_CONF_FILE
+    fi
+else
+    echo_t "STUNNEL: Device type is Unknown"
+    t2CountNotify "SHORTS_DEVICE_TYPE_UNKNOWN"
+    echo "checkHost   = $JUMP_FQDN"          >> $STUNNEL_CONF_FILE
+fi
 
 /usr/bin/stunnel $STUNNEL_CONF_FILE
 

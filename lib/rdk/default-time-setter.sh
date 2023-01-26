@@ -27,11 +27,20 @@ if [ -f /tmp/date_completed ];then
      exit 0
 fi
 buildTime=`grep BUILD_TIME /version.txt | cut -d "=" -f2|sed -e 's/\"//g'`
-if [ "$buildTime" ];then
-     echo "Default Time Setup: $buildTime"
-     date -s "$buildTime"
+
+buildEpocTime=`date -d "$buildTime" +"%s"`
+currentEpocTime=`date +%s`
+echo "build:$buildEpocTime current:$currentEpocTime"
+
+if [[ $currentEpocTime -ge $buildEpocTime ]]; then
+    echo "BUILD TIME will not be set as CURRENT TIME is not old!!!"
 else
-     date -s 2001.01.01-00:00:00
+    if [ "$buildTime" ];then
+        echo "Default Time Setup: $buildTime"
+        date -s "$buildTime"
+    else
+        date -s 2001.01.01-00:00:00
+    fi
 fi
 
 touch /tmp/date_completed

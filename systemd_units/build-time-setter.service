@@ -16,16 +16,13 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 ##############################################################################
-
-
 [Unit]
 Description=Default Time Setter
-After=local-fs-pre.target
-Wants=local-fs.target
+Before=systimemgr.service
 
 [Service]
 Type=oneshot
 ExecStart=/bin/sh -c '/lib/rdk/default-time-setter.sh'
 
 [Install]
-WantedBy=local-fs.target
+WantedBy=sysinit.target

@@ -1794,6 +1794,9 @@ invokeImageFlasher ()
         swupdateLog "imageFlasher.sh is missing"
     fi
 
+    if [ "x$PDRI_UPGRADE" != "xpdri" ] && [ $ret -eq 0 ]; then
+        swupdateLog "doCDL success."
+    fi
     if [ $ret -ne 0 ]; then
         swupdateLog "Image Flashing failed"
         if [ "$DEVICE_TYPE" != "mediaclient" ]; then
@@ -2005,7 +2008,6 @@ triggerPCIUpgrade ()
         if [ -f /lib/rdk/logMilestone.sh ]; then
             sh /lib/rdk/logMilestone.sh "FWDNLD_COMPLETED"
         fi
-        swupdateLog "doCDL success."
         ret=0
     fi
     return $ret

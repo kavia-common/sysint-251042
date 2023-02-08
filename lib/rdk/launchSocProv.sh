@@ -439,13 +439,74 @@ provision_v2() {
       else
         $SOC_PROVISION_BIN $CMDLINE -c log/path -
       fi
-    else
+      ret=$?
+      EX_DATAERR=65
+      EX_NOHOST=68
+      EX_UNAVAILABLE=69
+      status_check=false
+      for i in $*; do
+        if [ $i = "--status" ]; then
+	  status_check=true
+	  break
+        fi
+      done
+      # SocProv reports EX_DATAERR for all internal errors like missing model number, clock not set.
+      # All these internal errors will have a fixed retry interval.
+      # SocProv reports EX_NOHOST for any network errors including timeout from FKPS-RT Server
+      # SocProv reports EX_UNAVAILABLE for errors related to internal processing from FKPS-RT server.
+      # All EX_UNAVAILABLE & EX_NOHOST errors will have a fibanocci series retry interval (1,2,3,5,8... seconds)
+      # This is to ensure STBs don't hammer the FKPS-RT servers.
+      ATTEMPTS_MAX=8
+      attempt=1
+      time1=2
+      time2=3
+      while [ $attempt -lt $ATTEMPTS_MAX ] && ([ $ret -eq $EX_UNAVAILABLE ] || [ $ret -eq $EX_NOHOST ] || [ $ret -eq $EX_DATAERR ]); do
+        if [ $status_check = true ]; then
+	   break
+        fi
+	temp=$((time1 + time2))
+	time1=$time2
+	time2=$temp
+	attempt=$((attempt + 1))
+
+	# if it's EX_DATAERR because of bad input data like model number or clock not set,
+	# then retry every 2 seconds.
+	if [ $ret -eq $EX_DATAERR ]; then
+	  time1=2
+        fi
+	if [ ! -f /etc/os-release ]; then
+	 echo "Program terminated with code $ret, waiting for secs: $time1 (attempt $attempt out of $ATTEMPTS_MAX)" >>$SOCPROVSTARTLOG
+        else
+	 echo "Program terminated with code $ret, waiting for secs:  $time1 (attempt $attempt out of $ATTEMPTS_MAX)"
+        fi
+	sleep $time1
+	if [ ! -f /etc/os-release ]; then
+		$SOC_PROVISION_BIN $CMDLINE 2>>$SOCPROVSTARTLOG >>$SOCPROVSTARTLOG
+	else
+		$SOC_PROVISION_BIN $CMDLINE -c log/path -
+	fi
+        ret=$?
+        done
+
+        if [ $ret -ne 0 ]; then
+         echo "Stopping FKPS retries"
+        fi
+
+        echo "Done with running $SOC_PROVISION_BIN; exit code $ret after $attempt attempt(s)"
+
+        if [ ! -d /opt/drm ]; then mkdir -p /opt/drm; fi
+        if [ "$ENABLE_MULTI_USER" = "true" ]; then
+        if [ ! -f /etc/os-release ]; then
+         chown -R restricteduser /opt/drm/*
+        fi
+      fi
+     else
       if [ ! -f /etc/os-release ]; then
         echo "$BINFILE not found" >>$SOCPROVSTARTLOG
       else
         echo "$BINFILE not found"
       fi
-    fi
+     fi
   else
       echo "Not launching $BINFILE. No suitable conditions."
   fi

@@ -338,7 +338,9 @@ if [ "$SKY_EPG_SUPPORT" = "true" ] || [ "$SKY_SERVICE_LOGGING" == "true" ]; then
         "DobbyInit" "epg_ui" "asmockservice"
         "ASSystemService" "BleRcuDaemon"
         "VoiceSearchDaemon" "VoiceSearchDaem"
-        "ASNetworkService" "ASNetworkServic" )
+        "ASNetworkService" "ASNetworkServic"
+        "ASConviva" "SkyBrowserLaunc"
+        "AS_CHERRY_STATU" "QNetworkAccessM" )
 
     for anAppName in "${APP_NAMES[@]}"; do
         if [ "$1" = "${anAppName}" ]; then

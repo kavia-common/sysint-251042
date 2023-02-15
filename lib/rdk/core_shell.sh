@@ -265,6 +265,8 @@ else
          dumpFile
      elif [ "$1" = "nxserver" ] && [ "$SOC" = "BRCM" ]; then
          dumpFile
+     elif [ "$1" = "fogcli" ] || [ "$1" = "BaseDlFragDl" ]; then
+         dumpFile
      else
            echo ""
      fi

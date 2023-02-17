@@ -190,7 +190,7 @@ logrotate()
 	cd $DIRNAME
 	if [[ ${FILESIZE} -gt ${SIZE} ]];
 	then
-        	echo "logrotate started: ${FILENAME} size: ${FILESIZE} inode : `ls -i ${DIRNAME}/${FILENAME} | awk '{print $1;}'` date : `date +"%d/%m/%Y - %H.%M.%S"` "
+        	echo "logrotate started: ${FILENAME} size: ${FILESIZE} inode : `ls -i ${DIRNAME}/${FILENAME} | awk '{print $1;}'` date : `date -u +"%d/%m/%Y - %H.%M.%S"` "
                 LOG_ROTATE_FLAG=1
 		i=$COUNT
 		while [ $i -ge 2 ]
@@ -450,7 +450,7 @@ if [ "$DEVICE_TYPE" != "mediaclient"  ]; then
                if [ -f "$maxFile" ]; then
                    size=`stat $maxFile | grep Size: | cut -d ":" -f2 | awk '{print $1}'`
                    if [[ $size -gt 22020096 ]]; then
-                       echo "HDD:logrotate started for maxfile: ${maxFile} size: ${size} inode : `ls -i ${maxFile} | awk '{print $1;}'` date : `date +"%d/%m/%Y - %H.%M.%S"` "
+                       echo "HDD:logrotate started for maxfile: ${maxFile} size: ${size} inode : `ls -i ${maxFile} | awk '{print $1;}'` date : `date -u +"%d/%m/%Y - %H.%M.%S"` "
                        if [ ! -s $maxFile ]; then echo "$maxFile is empty"; return 0; fi
                        cp $maxFile $maxFile.1
                        cat /dev/null > $maxFile
@@ -466,7 +466,7 @@ if [ "$HDD_ENABLED" = "false" ]; then
      if  [[ ! "${maxFile}" =~ "${skyMessagesLog}" ]] && [ -f "$maxFile" ]; then
           size=`stat $maxFile | grep Size: | cut -d ":" -f2 | awk '{print $1}'`
           if [[ $size -gt 2097152 ]]; then
-               echo "logrotate started for maxfile: ${maxFile} size: ${size} inode : `ls -i ${maxFile} | awk '{print $1;}'` date : `date +"%d/%m/%Y - %H.%M.%S"` "
+               echo "logrotate started for maxfile: ${maxFile} size: ${size} inode : `ls -i ${maxFile} | awk '{print $1;}'` date : `date -u +"%d/%m/%Y - %H.%M.%S"` "
                if [ ! -s $maxFile ]; then echo "$maxFile is empty"; return 0; fi
                mv $maxFile $maxFile.1
                LOG_ROTATE_FLAG=1

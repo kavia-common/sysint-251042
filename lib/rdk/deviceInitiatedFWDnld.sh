@@ -394,10 +394,10 @@ fi
 
 if [ -f /tmp/DIFD.pid ]; then
     pid=`cat /tmp/DIFD.pid`
-    if [ -d /proc/$pid ]; then
+    if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
 	processName=`cat /proc/$pid/cmdline`
         swupdateLog "proc entry process name: $processName and running process name `basename $0`"
-	if [ -z "${processName##*`basename $0`*}" ]; then
+        if echo "$processName" | grep -q `basename $0`; then
             swupdateLog "proc entry cmdline and process name matched."
             swupdateLog "Device initiated CDL is in progress.."
             swupdateLog "Exiting without triggering device initiated firmware download."

@@ -69,10 +69,10 @@ eventSender()
 #this is to avoid posting events and state changes when deviceInitiatedFWDnld.sh is already in progress.
 if [ -f /tmp/DIFD.pid ]; then
     pid=`cat /tmp/DIFD.pid`
-    if [ -d /proc/$pid ]; then
+    if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
 	processName=`cat /proc/$pid/cmdline`
         swupdateLog "proc entry process name: $processName"
-	if [ -z "${processName##*deviceInitiatedFWDnld.sh*}" ]; then
+        if echo "$processName" | grep -q "deviceInitiatedFWDnld.sh"; then
             swupdateLog "[$0]: proc entry cmdline and process name matched."
             swupdateLog "device initiated firmware download is already in progress.."
             swupdateLog "So Exiting without triggering device initiated firmware download."

@@ -64,14 +64,21 @@ T2_ENABLE=`tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.Telemetry.Ena
 
 # exit if an instance is already running
 pid_file="/tmp/.dcm-utility.pid"
-if [ -f $pid_file ] && [ -d /proc/`cat $pid_file` ]; then
-    if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]
-    then
-         MAINT_DCM_INPROGRESS=13
-         eventSender "MaintenanceMGR" $MAINT_DCM_INPROGRESS
+if [ -f $pid_file ]; then
+    pid=`cat $pid_file`
+    if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
+        processName=`cat /proc/$pid/cmdline`
+        dcmLog "proc entry process name: $processName and running process name `basename $0`"
+        if echo "$processName" | grep -q `basename $0`; then
+            dcmLog "proc entry cmdline and process name matched."
+            if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
+                MAINT_DCM_INPROGRESS=13
+                eventSender "MaintenanceMGR" $MAINT_DCM_INPROGRESS
+            fi
+            dcmLog "DCMscript_maintenance already in progress. New instance not allowed "
+            exit 0
+        fi
     fi
-    dcmLog "DCMscript_maintaince : in progress. New instance not allowed "
-   exit 0
 fi
 echo $$ > $pid_file
 

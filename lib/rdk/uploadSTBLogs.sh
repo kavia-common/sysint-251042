@@ -136,10 +136,10 @@ if [ ! -f /tmp/.log-upload.pid ]; then
     echo $$ > /tmp/.log-upload.pid
 else
     pid=`cat /tmp/.log-upload.pid`
-    if [ -d /proc/$pid ];then
+    if [ -d /proc/$pid -a -f /proc/$pid/cmdline ];then
 	processName=`cat /proc/$pid/cmdline`
         uploadLog "proc entry process name: $processName and running process name `basename $0`"
-	if [ -z "${processName##*`basename $0`*}" ]; then
+        if echo "$processName" | grep -q `basename $0`; then
             uploadLog "proc entry cmdline and process name matched."
             if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_INPROGRESS=16

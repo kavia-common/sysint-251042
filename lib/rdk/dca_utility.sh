@@ -751,20 +751,23 @@ if [ -f $SORTED_PATTERN_CONF_FILE ]; then
                fi
            fi
 
-           uploadTelemetryData "$outputJson"
+	   #Store the data for resend so that on unexpected failure during send, the data is still available
+           if [ -f $TELEMETRY_RESEND_FILE -a "`wc -l $TELEMETRY_RESEND_FILE | cut -d ' ' -f 1`" -ge "$MAX_LIMIT_RESEND" ]; then
+               dcaLog "resend queue size has already reached MAX_LIMIT_RESEND. Not adding anymore entries"
+           else
+               touch $TELEMETRY_RESEND_FILE
+               echo "$outputJson" >> $TELEMETRY_RESEND_FILE
+           fi
+           
+	   uploadTelemetryData "$outputJson"
            ret=$TLSRet
            http_code=$(echo "$HTTP_CODE" | awk -F\" '{print $1}' )
     
            if [ "$http_code" = "200" ];then
+              rm -f TELEMETRY_RESEND_FILE
               dcaLog "Json message successfully submitted. Moving files from $TELEMETRY_PATH_TEMP to $TELEMETRY_PATH"
            else
               dcaLog "Json message submit failed. Removing files from $TELEMETRY_PATH_TEMP"
-              if [ -f $TELEMETRY_RESEND_FILE -a "`wc -l $TELEMETRY_RESEND_FILE | cut -d ' ' -f 1`" -ge "$MAX_LIMIT_RESEND" ]; then
-                 dcaLog "resend queue size has already reached MAX_LIMIT_RESEND. Not adding anymore entries"
-              else
-                 touch $TELEMETRY_RESEND_FILE
-                 echo "$outputJson" >> $TELEMETRY_RESEND_FILE
-              fi
            fi
            if [ ! -f $TELEMETRY_PREVIOUS_LOG ]; then
                if [ -f $EXEC_COUNTER_FILE ]; then

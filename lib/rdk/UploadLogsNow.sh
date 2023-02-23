@@ -33,10 +33,10 @@ if [ "$DEVICE_TYPE" != "mediaclient" ]; then
 fi
 
 MAC=`getMacAddressOnly`
-dt=`date -u "+%m-%d-%y-%I-%M%p"`
+dt=`date "+%m-%d-%y-%I-%M%p"`
 LOG_FILE=$MAC"_Logs_$dt.tgz"
 
- echo "Triggered $(date -u)"   > /opt/loguploadstatus.txt
+ echo "Triggered $(date)"   > /opt/loguploadstatus.txt
  
 modifyFileWithTimestamp()
 {
@@ -50,7 +50,7 @@ modifyFileWithTimestamp()
          fi
     fi
 
-    dt=`date -u "+%m-%d-%y-%I-%M%p-"`
+    dt=`date "+%m-%d-%y-%I-%M%p-"`
     FILES=*.*
     FILES1=".*-[0-9][0-9]AM-.*"
     FILES2=".*-[0-9][0-9]PM-.*"
@@ -129,16 +129,16 @@ HttpLogUpload()
         if [ $http_code -eq 200 ];then
             result=0
 			echo "`/bin/timestamp` Uploaded Logs through - SNMP/TR69" >> $LOG_PATH/dcmscript.log
-            echo "Complete $(date -u)"   > /opt/loguploadstatus.txt
+            echo "Complete $(date)"   > /opt/loguploadstatus.txt
 
         else
             echo "`/bin/timestamp` Failed Uploading Logs through - SNMP/TR69" >> $LOG_PATH/dcmscript.log
-			echo "Failed $(date -u)" > /opt/loguploadstatus.txt
+			echo "Failed $(date)" > /opt/loguploadstatus.txt
 
         fi
     else
         echo "`/bin/timestamp` S3 upload query Failed" >> $LOG_PATH/dcmscript.log
-        echo "Failed $(date -u)" > /opt/loguploadstatus.txt
+        echo "Failed $(date)" > /opt/loguploadstatus.txt
 
     fi
 
@@ -180,7 +180,7 @@ modifyFileWithTimestamp $DCM_LOG_PATH >> $LOG_PATH/dcmscript.log  2>&1
 tar -zcvf $LOG_FILE * >> $LOG_PATH/dcmscript.log  2>&1
 	   
  retval=1
-echo "In progress $(date -u)" > /opt/loguploadstatus.txt
+echo "In progress $(date)" > /opt/loguploadstatus.txt
  retval=$(HttpLogUpload $LOG_FILE) 
  
 if [ -d $DCM_LOG_PATH ]; then

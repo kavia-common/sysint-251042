@@ -50,7 +50,7 @@ RRD_UPLOADLOG_FILE=$9
 #Initialze Variables
 MAC=`getMacAddressOnly`
 HOST_IP=`getIPAddress`
-DT=`date -u "+%m-%d-%y-%I-%M%p"`
+DT=`date "+%m-%d-%y-%I-%M%p"`
 LOG_FILE=$MAC"_Logs_$DT.tgz"
 VERSION="version.txt"
 PREV_LOG_PATH="$LOG_PATH/PreviousLogs"
@@ -71,7 +71,7 @@ DIRECT_BLOCK_FILENAME="/tmp/.lastdirectfail_upl"
 CB_BLOCK_FILENAME="/tmp/.lastcodebigfail_upl"
 PREVIOUS_REBOOT_INFO="/opt/secure/reboot/previousreboot.info"
 UNSCHEDULEDREBOOT_TR181_NAME='Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.UploadLogsOnUnscheduledReboot.Disable'
-TIMESTAMP=`date -u "+%Y-%m-%d-%H-%M-%S%p"`
+TIMESTAMP=`date "+%Y-%m-%d-%H-%M-%S%p"`
 RRD_LOG_FILE="$LOG_PATH/remote-debugger.log"
 RRD_TR181_NAME="Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.RDKRemoteDebugger.IssueType"
 ISSUETYPE=`tr181 ${RRD_TR181_NAME} 2>&1 > /dev/null | sed 's/\./_/g' | tr 'a-z' 'A-Z'`
@@ -200,7 +200,7 @@ IsDirectBlocked()
 {
     directret=0
     if [ -f $DIRECT_BLOCK_FILENAME ]; then
-        modtime=$(($(date -u +%s) - $(date -u +%s -r $DIRECT_BLOCK_FILENAME)))
+        modtime=$(($(date +%s) - $(date +%s -r $DIRECT_BLOCK_FILENAME)))
         remtime=$((($DIRECT_BLOCK_TIME/3600) - ($modtime/3600)))
         if [ "$modtime" -le "$DIRECT_BLOCK_TIME" ]; then
             uploadLog "Last direct failed blocking is still valid for $remtime hrs, preventing direct"
@@ -217,7 +217,7 @@ IsCodeBigBlocked()
 {
     codebigret=0
     if [ -f $CB_BLOCK_FILENAME ]; then
-        modtime=$(($(date -u +%s) - $(date -u +%s -r $CB_BLOCK_FILENAME)))
+        modtime=$(($(date +%s) - $(date +%s -r $CB_BLOCK_FILENAME)))
         cbremtime=$((($CB_BLOCK_TIME/60) - ($modtime/60)))
         if [ "$modtime" -le "$CB_BLOCK_TIME" ]; then
             uploadLog "Last Codebig failed blocking is still valid for $cbremtime mins, preventing Codebig"
@@ -308,7 +308,7 @@ modifyFileWithTimestamp()
         fi
     fi
 
-    DT=`date -u "+%m-%d-%y-%I-%M%p-"`
+    DT=`date "+%m-%d-%y-%I-%M%p-"`
     FILES=*.*
     FILES1=".*-[0-9][0-9]AM-.*"
     FILES2=".*-[0-9][0-9]PM-.*"
@@ -858,7 +858,7 @@ uploadLogOnDemand()
     cp $LOG_PATH/*.log* $TMP_PATH
     sleep 1
     ls $TMP_PATH >> /opt/logs/dcmscript.log
-    TIMESTAMP=`date -u "+%m-%d-%y-%I-%M%p-logbackup"`
+    TIMESTAMP=`date "+%m-%d-%y-%I-%M%p-logbackup"`
     PERM_LOG_PATH="$LOG_PATH/$TIMESTAMP"
     #RDKTV-9938: Moved the logbackup folder creation before move operation
     echo $PERM_LOG_PATH >> $TELEMETRY_PATH/lastlog_path
@@ -932,7 +932,7 @@ uploadLogOnReboot()
     stat=`find /opt/logs -name "*-*-*-*-*M-" -mtime +3 -exec rm -rf {} \;`
     # for the new filenames with suffix logbackup
     stat=`find /opt/logs -name "*-*-*-*-*M-logbackup" -mtime +3 -exec rm -rf {} \;`
-    TIMESTAMP=`date -u "+%m-%d-%y-%I-%M%p-logbackup"`
+    TIMESTAMP=`date "+%m-%d-%y-%I-%M%p-logbackup"`
     PERM_LOG_PATH="$LOG_PATH/$TIMESTAMP"
     #RDKTV-9938: Moved the logbackup folder creation before move operation
     echo $PERM_LOG_PATH >> $TELEMETRY_PATH/lastlog_path

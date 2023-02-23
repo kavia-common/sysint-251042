@@ -594,7 +594,7 @@ if [ -f $SORTED_PATTERN_CONF_FILE ]; then
        accountId=$(getAccountId)
        experience=$(getExperience)
        firmwareVersion=$(getFWVersion)
-       cur_time=`date -u "+%Y-%m-%d %H:%M:%S"`
+       cur_time=`date "+%Y-%m-%d %H:%M:%S"`
 
        getOptOutStatus
        opt_out=$?

@@ -28,14 +28,16 @@ if [ -f /etc/env_setup.sh ]; then
 fi
 
 # Ensure auth service is ready for URL request
-auth_pid=`pidof authservice`
-while [ ! $auth_pid ]
-do
-     sleep 5
-     auth_pid=`pidof authservice`
-done
-echo "Auth service ready now..!"
-sleep 2
+if [ -f /lib/systemd/system/authservice.service ];then
+    auth_pid=`pidof authservice`
+    while [ ! $auth_pid ]
+    do
+         sleep 5
+         auth_pid=`pidof authservice`
+    done
+    echo "Auth service ready now..!"
+    sleep 2
+fi
 # NTP URL from the property file
 if [ -f /lib/rdk/getPartnerProperty.sh ]; then
      hostName=`/lib/rdk/getPartnerProperty.sh ntpHost`

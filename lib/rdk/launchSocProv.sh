@@ -274,9 +274,12 @@ provision_v2() {
 
   isAlreadyRunning() {
     ALREADY_RUNNING=0
-    local CNT=("$(/bin/sh -c "ps aux | grep -ic '$1 '")")
-    if [ $(($CNT + 0)) -gt 4 ]; then
-      ALREADY_RUNNING=1
+    if [ -n "$1" ]; then
+        if pidof -s "$1" >/dev/null; then
+          ALREADY_RUNNING=1
+        fi
+    else
+      echo "ERROR: isAlreadyRunning: the process is not specified, assuming NOT RUNNING"
     fi
   }
 

@@ -55,7 +55,7 @@ peripheral_json_file="$RAMDISK_PATH/rc-proxy-params.json"
 CURL_TLS_TIMEOUT=30
 CURRENT_PERIPHERAL_VERSION="/tmp/current_peripheral_versions.txt"
 DOWNLOADED_PERIPHERAL_VERSION="/tmp/downloaded_peripheral_versions.txt"
-HTTP_CODE="/tmp/peripheral_curl_httpcode"
+CURL_INFO="/tmp/peripheral_curl_info"
 mTlsXConfDownload="false"
 
 #notifications to be send to Control Manager only atleast one download is successful
@@ -218,9 +218,9 @@ sendTLSRequestForImageDownload()
     if [ "$UseCodebig" -eq 1 ]; then
        getCodebigSignedURL
        if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-            cmd="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
+            cmd="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
         else
-           cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
+           cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' $CURL_PARAMETER -fgLo $DIFW_PATH/$firmware_version.tgz \"$cbSignedURL\""
         fi
         FQDN=`echo "$cbSignedURL" | awk -F/ '{print $3}'`
     else
@@ -233,7 +233,7 @@ sendTLSRequestForImageDownload()
                 CERT=`getMtlsCreds deviceInitiatedFWDnld.sh`
             fi
             swupdateLog "Peripheral Upgrade MTLS creds fetched"
-            cmd="curl $TLS$CERT --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
+            cmd="curl $TLS$CERT --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
         else
             cmd="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLo $DIFW_PATH/$firmware_version.tgz \"$URL\""
         fi
@@ -244,9 +244,15 @@ sendTLSRequestForImageDownload()
     fi
     swupdateLog "Download URL: `echo "$cmd" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<masked> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<masked> -w#g'`"
 
-    eval $cmd > $HTTP_CODE
+    eval $cmd > $CURL_INFO
     TLSRet=$?
     FQDN=`echo "$URL" | awk -F/ '{print $3}'`
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    swupdateLog "Curl return code : $TLSRet, http code: $http_code"
+
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
             tlsLog "CERTERR, PCDL, $TLSRet, $FQDN"
@@ -270,7 +276,7 @@ downloadPeripheralFirmware()
 {
     swupdateLog "Trying to download $firmware_version.tgz"
     sendTLSRequestForImageDownload
-    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+    http_code=$(awk '{print $1}' $CURL_INFO)
 
     if [ $TLSRet -eq 0 ] && [ "$http_code" = "200" ]; then
         swupdateLog "Downloading $firmware_version.tgz is successful"
@@ -388,7 +394,7 @@ getPeripheralFirmwares()
                         do
                             swupdateLog "getPeripheralFirmwares: Attempting Codebig firmware download" 
                             downloadPeripheralFirmware
-                            http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                            http_code=$(awk '{print $1}' $CURL_INFO)
                             if [ "$http_code" = "200" ]; then
                                 swupdateLog "getPeripheralFirmwares: Codebig firmware download Success: httpcode=$http_code" 
                                 IsDirectBlocked
@@ -414,7 +420,7 @@ getPeripheralFirmwares()
                             swupdateLog "getPeripheralFirmwares: Codebig firmware download failed: httpcode=$http_code, Using Direct" 
                             UseCodebig=0
                             downloadPeripheralFirmware
-                            http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                            http_code=$(awk '{print $1}' $CURL_INFO)
                             if [ "$http_code" != "200" ] && [ "$http_code" != "404" ]; then
                                 swupdateLog "getPeripheralFirmwares: Direct firmware download request failover failed: httpcode=$http_code" 
                             else
@@ -441,7 +447,7 @@ getPeripheralFirmwares()
                     do
                        swupdateLog "getPeripheralFirmwares: Attempting Direct firmware download" 
                        downloadPeripheralFirmware
-                       http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                       http_code=$(awk '{print $1}' $CURL_INFO)
                        if [ "$http_code" = "200" ];then
                            swupdateLog "getPeripheralFirmwares: Direct firmware download success: httpcode=$http_code" 
                            break
@@ -465,7 +471,7 @@ getPeripheralFirmwares()
                             do
                                 UseCodebig=1
                                 downloadPeripheralFirmware
-                                http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                                http_code=$(awk '{print $1}' $CURL_INFO)
                                 if [ "$http_code" = "200" ]; then
                                     swupdateLog "getPeripheralFirmwares: Codebig firmware download success: httpcode=$http_code" 
                                     UseCodebig=1

@@ -137,7 +137,7 @@ CB_RETRY_COUNT=1
 FILENAME="$PERSISTENT_PATH/response.txt"
 
 ## File to save http code and curl progress
-HTTP_CODE="$PERSISTENT_PATH/xconf_curl_httpcode"
+CURL_INFO="$PERSISTENT_PATH/xconf_curl_info"
 CURL_PROGRESS="$PERSISTENT_PATH/curl_progress"
 FWDL_LOG_FILE="$LOG_PATH/swupdate.log"
 
@@ -795,7 +795,7 @@ getBuildType()
 sendTLSCodebigRequest()
 {
     TLSRet=1
-    echo "000" > $HTTP_CODE     # provide a default value in $HTTP_CODE
+    echo "000" > $CURL_INFO     # provide a default value in $CURL_INFO
 
     if [ "$1" == "XCONF" ]; then
         swupdateLog "Attempting $TLS connection to Codebig XCONF server"
@@ -803,18 +803,24 @@ sendTLSCodebigRequest()
             sh /lib/rdk/logMilestone.sh "CONNECT_TO_XCONF_CDL"
         fi
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-           CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -w '%{http_code}\n' -o \"$FILENAME\" \"$CB_SIGNED_REQUEST\" -m 10"
+           CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -w '%{http_code} %{remote_ip} %{remote_port}\n' -o \"$FILENAME\" \"$CB_SIGNED_REQUEST\" -m 10"
         else
-           CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -w '%{http_code}\n' -o \"$FILENAME\" \"$CB_SIGNED_REQUEST\" -m 10"
+           CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -w '%{http_code} %{remote_ip} %{remote_port}\n' -o \"$FILENAME\" \"$CB_SIGNED_REQUEST\" -m 10"
         fi
         if [ "$BUILD_TYPE" != "prod" ]; then
             swupdateLog "CURL_CMD: $CURL_CMD"
         else
             swupdateLog "ADDITIONAL_FW_VER_INFO: $pdriFwVerInfo$remoteInfo"
         fi
-        eval $CURL_CMD > $HTTP_CODE
+        eval $CURL_CMD > $CURL_INFO
         TLSRet=$?
         FQDN=`echo "$CB_SIGNED_REQUEST"|awk -F/ '{print $3}'`
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        server_ip=$(awk '{print $2}' $CURL_INFO)
+        port_num=$(awk '{print $3}' $CURL_INFO)
+        swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+        swupdateLog "Curl return code: $TLSRet, http code: $http_code"
+
         if [ $TLSRet -eq 6 ]; then
             t2CountNotify "xconf_couldnt_resolve"
         fi
@@ -824,25 +830,25 @@ sendTLSCodebigRequest()
            if [ "$isThrottleEnabled" = "true" ] && [ ! -z "$VIDEO" ]; then
 	      if [ "$cloudImmediateRebootFlag" != "true" ]; then
                  swupdateLog "Video is Streaming. Hence, Setting the limit-rate to $TOPSPEED"
-                 CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' --limit-rate $TOPSPEED > $HTTP_CODE"
+                 CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' --limit-rate $TOPSPEED > $CURL_INFO"
 	      else
                  swupdateLog "Video is Streaming but cloudImmediateRebootFlag is true. Continuing with the Unthrottle mode"
-		 CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $HTTP_CODE"
+		 CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $CURL_INFO"
               fi
            else
-              CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $HTTP_CODE"
+              CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $CURL_INFO"
            fi
         else
            if [ "$isThrottleEnabled" = "true" ] && [ ! -z "$VIDEO" ]; then 
               if [ "$cloudImmediateRebootFlag" != "true" ]; then
                   swupdateLog "Video is Streaming. Hence, Setting the limit-rate to $TOPSPEED"
-                  CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' --limit-rate $TOPSPEED > $HTTP_CODE"
+                  CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' --limit-rate $TOPSPEED > $CURL_INFO"
               else
                   swupdateLog "Video is Streaming but cloudImmediateRebootFlag is true. Continuing with the Unthrottle mode"
-                  CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $HTTP_CODE"
+                  CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $CURL_INFO"
               fi
            else
-              CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $HTTP_CODE"
+              CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT  -H '$2' -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLo $DIFW_PATH/$UPGRADE_FILE '$serverUrl' > $CURL_INFO"
            fi
         fi
         if [ "$BUILD_TYPE" != "prod" ]; then
@@ -860,6 +866,11 @@ sendTLSCodebigRequest()
         fi
         TLSRet=$?
         FQDN=`echo "$serverUrl" | awk -F/ '{print $3}'`
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        server_ip=$(awk '{print $2}' $CURL_INFO)
+        port_num=$(awk '{print $3}' $CURL_INFO)
+        swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+        swupdateLog "Curl return code : $TLSRet, http code: $http_code"
     fi
     if [ -f $CURL_PROGRESS ]; then
         cat $CURL_PROGRESS >> $FWDL_LOG_FILE
@@ -880,14 +891,13 @@ sendTLSCodebigRequest()
         t2ValNotify "certerr_split" "DCDL, $TLSRet, $FQDN"
     ;;
     esac
-    swupdateLog "Curl return code : $TLSRet"
     checkAndEnterStateRed $TLSRet
 }
 
 sendTLSRequest()
 {
     TLSRet=1
-    echo "000" > $HTTP_CODE     # provide a default value to avoid possibility of an old value remaining
+    echo "000" > $CURL_INFO     # provide a default value to avoid possibility of an old value remaining
 
     if [ "$FORCE_MTLS" == "true" ]; then
         swupdateLog "MTLS prefered"
@@ -911,16 +921,21 @@ sendTLSRequest()
             fi
             if [ -f $ID ]; then
                 if [ "$1" == "XCONF" ]; then
-                    CURL_CMD="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -d \"$JSONSTR\" -o \"$FILENAME\" \"$CLOUD_URL\" -m 10"
+                    CURL_CMD="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -d \"$JSONSTR\" -o \"$FILENAME\" \"$CLOUD_URL\" -m 10"
                     stateRedlog "State Red Recovery CURL_CMD: [$CURL_CMD]"
                     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
                         CURL_CMD="$CURL_CMD --cert-status"
                     fi
-                    eval $CURL_CMD > $HTTP_CODE
+                    eval $CURL_CMD > $CURL_INFO
                     TLSRet=$?
                     FQDN=`echo "$CLOUD_URL" | awk -F/ '{print $3}'`
+                    http_code=$(awk '{print $1}' $CURL_INFO)
+                    server_ip=$(awk '{print $2}' $CURL_INFO)
+                    port_num=$(awk '{print $3}' $CURL_INFO)
+                    swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+                    swupdateLog "Curl return code : $TLSRet, http code: $http_code"
                 elif  [ "$1" == "SSR" ]; then
-                    CURL_CMD="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
+                    CURL_CMD="curl -vv $TLS --cert /etc/ssl/certs/statered.pem --key /tmp/stateredidx --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" > $CURL_INFO"
                     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
                         CURL_CMD="$CURL_CMD --cert-status"
                     fi
@@ -937,10 +952,15 @@ sendTLSRequest()
 			if [ -n "${UPGRADE_FILE}" ] && (ls ${UPGRADE_FILE}*); then
                             rm -rf ${UPGRADE_FILE}*
                         fi
-                        eval $FULL_IMG_CURL_CMD > $HTTP_CODE
+                        eval $FULL_IMG_CURL_CMD > $CURL_INFO
 		    fi
                     TLSRet=$?
                     FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
+                    http_code=$(awk '{print $1}' $CURL_INFO)
+                    server_ip=$(awk '{print $2}' $CURL_INFO)
+                    port_num=$(awk '{print $3}' $CURL_INFO)
+                    swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+                    swupdateLog "Curl return code : $TLSRet, http code: $http_code"
                 else
                     stateRedlog "Error: State Red Valid [$1] Configuation value not passed"
                 fi
@@ -981,7 +1001,7 @@ sendTLSRequest()
             fi
             swupdateLog "MTLS creds for Xconf fetched"
         fi
-        CURL_CMD="curl $TLS$MTLSCMD --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code}\n' -d \"$JSONSTR\" -o \"$FILENAME\" \"$CLOUD_URL\" -m 10"
+        CURL_CMD="curl $TLS$MTLSCMD --connect-timeout $CURL_TLS_TIMEOUT $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -d \"$JSONSTR\" -o \"$FILENAME\" \"$CLOUD_URL\" -m 10"
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
            CURL_CMD="$CURL_CMD --cert-status"
         fi
@@ -991,9 +1011,14 @@ sendTLSRequest()
         else 
            swupdateLog "ADDITIONAL_FW_VER_INFO: $pdriFwVerInfo$remoteInfo"
         fi
-        eval $CURL_CMD > $HTTP_CODE
+        eval $CURL_CMD > $CURL_INFO
         TLSRet=$?
         FQDN=`echo "$CLOUD_URL" | awk -F/ '{print $3}'`
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        server_ip=$(awk '{print $2}' $CURL_INFO)
+        port_num=$(awk '{print $3}' $CURL_INFO)
+	swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+        swupdateLog "Curl return code : $TLSRet, http code: $http_code"
         if [ $TLSRet -eq 6 ]; then 
            t2CountNotify "xconf_couldnt_resolve" 
         fi
@@ -1013,13 +1038,13 @@ sendTLSRequest()
             if [ "$isThrottleEnabled" = "true" ] && [ ! -z "$VIDEO" ]; then
                if [ "$cloudImmediateRebootFlag" != "true" ]; then
                   swupdateLog "Video is Streaming. Hence, Setting the limit-rate to $TOPSPEED"
-                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" --limit-rate $TOPSPEED > $HTTP_CODE"
+                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" --limit-rate $TOPSPEED > $CURL_INFO"
                else
                   swupdateLog "Video is Streaming but cloudImmediateRebootFlag is true. Continuing with the Unthrottle mode"
-                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
+                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" > $CURL_INFO"
                fi
             else
-               CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
+               CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" > $CURL_INFO"
             fi
 
         else
@@ -1027,13 +1052,13 @@ sendTLSRequest()
             if [ "$isThrottleEnabled" = "true" ] && [ ! -z "$VIDEO" ]; then
                if [ "$cloudImmediateRebootFlag" != "true" ]; then
                   swupdateLog "Video is Streaming. Hence, Setting the limit-rate to $TOPSPEED"
-                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" --limit-rate $TOPSPEED > $HTTP_CODE"
+                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" --limit-rate $TOPSPEED > $CURL_INFO"
                else
                   swupdateLog "Video is Streaming but cloudImmediateRebootFlag is true. Continuing with the Unthrottle mode"
-                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
+                  CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" > $CURL_INFO"
                fi
             else
-               CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code}\n' -fgLO \"$imageHTTPURL\" > $HTTP_CODE"
+               CURL_CMD="$COMMON_CURL_PARAMS $CURL_OPTION '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\" > $CURL_INFO"
             fi
         fi
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
@@ -1070,6 +1095,11 @@ sendTLSRequest()
         fi
         TLSRet=$?
         FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        server_ip=$(awk '{print $2}' $CURL_INFO)
+        port_num=$(awk '{print $3}' $CURL_INFO)
+        swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+        swupdateLog "Curl return code : $TLSRet, http code: $http_code"
     fi
     if [ -f $CURL_PROGRESS ]; then
         cat $CURL_PROGRESS >> $FWDL_LOG_FILE
@@ -1101,6 +1131,11 @@ sendTLSRequest()
                    eval $FULL_IMG_CURL_CMD >> $FWDL_LOG_FILE 2>&1
                    TLSRet=$?
                    FQDN=`echo "$imageHTTPURL" | awk -F/ '{print $3}'`
+                   http_code=$(awk '{print $1}' $CURL_INFO)
+                   server_ip=$(awk '{print $2}' $CURL_INFO)
+                   port_num=$(awk '{print $3}' $CURL_INFO)
+                   swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+                   swupdateLog "Curl return code : $TLSRet, http code: $http_code"
                fi
            fi
         fi
@@ -1113,7 +1148,7 @@ sendTLSRequest()
         ;;
         esac
     fi
-    swupdateLog "Curl return code : $TLSRet"
+
     if [ "0xTLSRet" != "0x0" ]; then
         checkAndEnterStateRed $TLSRet
     fi
@@ -1154,7 +1189,7 @@ ChunkDownload () {
 
     if [ $filesize -eq $Original_FILE_SIZE ]; then
         Ret=0
-        echo "200" > $HTTP_CODE
+        echo "200" > $CURL_INFO
         return $Ret
     fi
 
@@ -1230,7 +1265,7 @@ httpTLSDownload () {
     swupdateLog "Trying to communicate with SSR via TLS server"
     sendTLSRequest "SSR"
     ret=$TLSRet
-    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+    http_code=$(awk '{print $1}' $CURL_INFO)
     swupdateLog "httpTLSDownload: SSR Image download ret : $ret"
     if [ $ret -ne 0 ]; then
         rm -rf $DIFW_PATH/$UPGRADE_FILE
@@ -1296,7 +1331,7 @@ httpCodebigDownload () {
     authorizationHeader="Authorization: OAuth realm=\"\", $authorizationHeader\""
     sendTLSCodebigRequest "SSR" "$authorizationHeader"
     ret=$TLSRet
-    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+    http_code=$(awk '{print $1}' $CURL_INFO)
     swupdateLog "httpCodebigDownload: SSR Codebig Image download ret : $ret"
 
     if [ "$http_code" != "200" ] && [ "$http_code" != "206" ] ; then
@@ -1560,7 +1595,7 @@ isDelayFWDownloadActive ()
         if [ $triggerType -ne 5 ]; then
              swupdateLog "Exit for this Trigger Type : $triggerType"
              updateUpgradeFlag remove
-             rm -f $FILENAME $HTTP_CODE
+             rm -f $FILENAME $CURL_INFO
              # we gracefully exit from this script
              # so that MM wont hung and send the event as error
              if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue"  ];then
@@ -1638,7 +1673,7 @@ imageDownloadToLocalServer ()
         ret=$?
     fi
 
-    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+    http_code=$(awk '{print $1}' $CURL_INFO)
     if [ $ret -ne 0 ] || [ "$http_code" != "206" -a "$http_code" != "200" ]; then
         updateUpgradeFlag remove
         failureReason="ESTB Download Failure"
@@ -2230,7 +2265,7 @@ processJsonResponse()
         if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
              eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
         fi
-        rm -f $FILENAME $HTTP_CODE
+        rm -f $FILENAME $CURL_INFO
         exit 0
     fi
 
@@ -2287,7 +2322,7 @@ exitForXconf404response ()
     if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
          eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
     fi
-    rm -f $FILENAME $HTTP_CODE
+    rm -f $FILENAME $CURL_INFO
     exit 0
 }
 
@@ -2432,7 +2467,7 @@ sendXCONFTLSRequest ()
     swupdateLog "Trying to communicate with XCONF server"
     sendTLSRequest "XCONF"
     curl_result=$TLSRet
-    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+    http_code=$(awk '{print $1}' $CURL_INFO)
     ret=$?
     swupdateLog "curl_ret = $curl_result, ret=$ret, http_code: $http_code for XCONF communication"
     if [ $curl_result -ne 0 ]; then
@@ -2489,7 +2524,7 @@ sendXCONFCodebigRequest ()
 
         sendTLSCodebigRequest "XCONF" 
         curl_result=$TLSRet
-        http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+        http_code=$(awk '{print $1}' $CURL_INFO)
         ret=$?
         swupdateLog "curl_ret = $curl_result, ret=$ret, http_code: $http_code for XCONF communication from Open internet"
         if [ $curl_result -eq 0 ] && [ "$http_code" = "404" ] ; then
@@ -2773,7 +2808,7 @@ do
     sendJsonRequestToCloud $FILENAME
     cdlRet=$?
     
-    rm -f $FILENAME $HTTP_CODE
+    rm -f $FILENAME $CURL_INFO
     if [ $cdlRet != 0 ]; then
         swupdateLog "sendJsonRequestToCloud failed with httpcode: $http_code Ret: $cdlRet"
         maintenance_error_flag=1

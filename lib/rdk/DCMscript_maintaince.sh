@@ -247,8 +247,8 @@ fi
 # File to save curl response
 FILENAME="$PERSISTENT_PATH/DCMresponse.txt"
 # File to save http code
-HTTP_CODE="$PERSISTENT_PATH/dcm_curl_httpcode"
-rm -rf $HTTP_CODE
+CURL_INFO="$PERSISTENT_PATH/dcm_curl_info"
+rm -rf $CURL_INFO
 # Timeout value
 timeout=10
 CURL_TLS_TIMEOUT=30
@@ -417,14 +417,19 @@ sendTLSDCMCodebigRequest()
     CB_SIGNED_REQUEST=$1
     dcmLog "Attempting $TLS connection to Codebig DCM server"
     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-        CURL_CMD="curl $TLS -w '%{http_code}\n' --cert-status --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" \"$CB_SIGNED_REQUEST\""
+        CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' --cert-status --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" \"$CB_SIGNED_REQUEST\""
     else
-        CURL_CMD="curl $TLS -w '%{http_code}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" \"$CB_SIGNED_REQUEST\""
+        CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" \"$CB_SIGNED_REQUEST\""
     fi
     dcmLog "CURL_CMD: $CURL_CMD"
-    eval $CURL_CMD > $HTTP_CODE
+    eval $CURL_CMD > $CURL_INFO
     TLSRet=$?
     FQDN=`echo "$CB_SIGNED_REQUEST" | awk -F/ '{print $3}'`
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    dcmLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    dcmLog "Curl return code: $TLSRet, http code: $http_code"
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
@@ -432,7 +437,6 @@ sendTLSDCMCodebigRequest()
             t2ValNotify "certerr_split" "MAINT_DCM, $TLSRet, $FQDN"
             ;;
     esac
-    dcmLog "Curl return code : $TLSRet"
 }
 
 sendTLSDCMRequest()
@@ -444,7 +448,7 @@ sendTLSDCMRequest()
         if [ "$useXpkiMtlsLogupload" == "true" ]; then
             msg_tls_source="mTLS certificate from xPKI"
             dcmLog "Connect with $msg_tls_source"
-            CURL_CMD="curl $TLS --cert-type P12 --cert /opt/certs/devicecert_1.pk12:$(/usr/bin/rdkssacli "{STOR=GET,SRC=kquhqtoczcbx,DST=/dev/stdout}") -w '%{http_code}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" '$HTTPS_URL$JSONSTR'"
+            CURL_CMD="curl $TLS --cert-type P12 --cert /opt/certs/devicecert_1.pk12:$(/usr/bin/rdkssacli "{STOR=GET,SRC=kquhqtoczcbx,DST=/dev/stdout}") -w '%{http_code} %{remote_ip} %{remote_port}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" '$HTTPS_URL$JSONSTR'"
         elif [ -f /etc/ssl/certs/staticXpkiCrt.pk12 ]; then
             msg_tls_source="mTLS xpki static cert"
             dcmLog "Connect with $msg_tls_source"
@@ -459,15 +463,20 @@ sendTLSDCMRequest()
             if [ ! -f "$ID" ]; then
                 dcmLog "Error: Getconfig file failed"
             fi
-            CURL_CMD="curl $TLS --cert-type P12 --cert /etc/ssl/certs/staticXpkiCrt.pk12:$(cat $ID) -w '%{http_code}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" '$HTTPS_URL$JSONSTR'"
+            CURL_CMD="curl $TLS --cert-type P12 --cert /etc/ssl/certs/staticXpkiCrt.pk12:$(cat $ID) -w '%{http_code} %{remote_ip} %{remote_port}\n' --connect-timeout $CURL_TLS_TIMEOUT -m $timeout -o  \"$FILENAME\" '$HTTPS_URL$JSONSTR'"
         fi
     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
         CURL_CMD="$CURL_CMD --cert-status"
     fi
     dcmLog "$msg_tls_source CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<hidden key> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<hidden key> -w#g'`"
-    eval $CURL_CMD > $HTTP_CODE
+    eval $CURL_CMD > $CURL_INFO
     TLSRet=$?
     FQDN=`echo "$HTTPS_URL" | awk -F/ '{print $3}'`
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    dcmLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    dcmLog "Curl return code with $msg_tls_source : $TLSRet, http code: $http_code"
 
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
@@ -476,7 +485,6 @@ sendTLSDCMRequest()
             ;;
 
     esac
-    dcmLog "Curl return code with $msg_tls_source : $TLSRet"
 }
 
 checkCodebigAccess()
@@ -548,7 +556,7 @@ sendHttpRequestToServer()
                     dcmLog "sendHttpRequestToServer: Attempting Codebig DCM connection"
                     DoCodebig
                     ret=$TLSRet
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ "$http_code" = "200" ]; then
                         dcmLog "sendHttpRequestToServer: Codebig DCM connection success return:$ret, httpcode:$http_code"
                         IsDirectBlocked
@@ -576,7 +584,7 @@ sendHttpRequestToServer()
                     UseCodebig=0
                     sendTLSDCMRequest
                     ret=$TLSRet
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ "$http_code" != "200" ] && [ "$http_code" != "404" ]; then
                         dcmLog "sendHttpRequestToServer: Direct DCM connection failover attempt failed, return:$ret, httpcode:$http_code"
                     else
@@ -604,7 +612,7 @@ sendHttpRequestToServer()
                 dcmLog "sendHttpRequestToServer: Attempting direct DCM connection"
                 sendTLSDCMRequest
                 ret=$TLSRet
-                http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                http_code=$(awk '{print $1}' $CURL_INFO)
                 if [ "$http_code" = "200" ];then
                     dcmLog "sendHttpRequestToServer: Direct DCM connection success, return:$ret, httpcode:$http_code"
                     break
@@ -632,7 +640,7 @@ sendHttpRequestToServer()
                         dcmLog "sendHttpRequestToServer: Attempting Codebig DCM connection"
                         DoCodebig
                         ret=$TLSRet
-                        http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                        http_code=$(awk '{print $1}' $CURL_INFO)
                         if [ "$http_code" = "200" ]; then
                             dcmLog "sendHttpRequestToServer: Codebig DCM connection success return:$ret, httpcode:$http_code"
                             UseCodebig=1
@@ -948,7 +956,7 @@ do
             count=$((count + 1))
             if [ $count -ge $RETRY_COUNT ]; then
                 dcmLog "$RETRY_COUNT tries failed. Giving up..."
-                rm -rf $FILENAME $HTTP_CODE
+                rm -rf $FILENAME $CURL_INFO
                 # all the retries faild and giving up .. before exit post an ERROR to MaintenanceMgr Plugin
                 if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]
                 then
@@ -977,7 +985,7 @@ do
                 exit 1
             fi
             dcmLog "count = $count. Sleeping $RETRY_DELAY_DCM seconds ..."
-            rm -rf $FILENAME $HTTP_CODE
+            rm -rf $FILENAME $CURL_INFO
             sleep $RETRY_DELAY_DCM
             if [ "$reboot_flag" == "1" ];then
                 dcmLog "Exiting script."
@@ -985,7 +993,7 @@ do
                 exit 0
             fi
         else
-            rm -rf $HTTP_CODE
+            rm -rf $CURL_INFO
             if [ -f "/tmp/DCMSettings.conf" ]; then
                 touch /tmp/.dcm_success
                 cron=''

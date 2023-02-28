@@ -59,7 +59,7 @@ DCM_UPLOAD_LIST="$LOG_PATH/dcm_upload"
 DCM_LOG_FILE=$LOG_PATH/dcmscript.log
 TELEMETRY_PATH="/opt/.telemetry"
 timeValuePrefix=""
-HTTP_CODE=/tmp/logupload_curl_httpcode
+CURL_INFO=/tmp/logupload_curl_info
 TLS=""
 CLOUD_URL=""
 CURL_TLS_TIMEOUT=30
@@ -415,17 +415,21 @@ sendTLSSSRCodebigRequest()
 
     uploadLog "Attempting $TLS connection to Codebig SSR server"
     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-        CURL_CMD="curl $TLS -w '%{http_code}\n' -d \"filename=$2\" $URLENCODE_STRING -o \"$FILENAME\" -H '$authorizationHeader'  \"$POST_URL\" --cert-status --connect-timeout $CURL_TLS_TIMEOUT -m 10"
+        CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -d \"filename=$2\" $URLENCODE_STRING -o \"$FILENAME\" -H '$authorizationHeader'  \"$POST_URL\" --cert-status --connect-timeout $CURL_TLS_TIMEOUT -m 10"
     else
-        CURL_CMD="curl $TLS -w '%{http_code}\n' -d \"filename=$2\" $URLENCODE_STRING -o \"$FILENAME\" -H '$authorizationHeader'  \"$POST_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
+        CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -d \"filename=$2\" $URLENCODE_STRING -o \"$FILENAME\" -H '$authorizationHeader'  \"$POST_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
     fi
     uploadLog "CURL_CMD: $CURL_CMD"
-    eval $CURL_CMD > $HTTP_CODE
+    eval $CURL_CMD > $CURL_INFO
     TLSRet=$?
     FQDN=`echo "$POST_URL"|awk -F/ '{print $3}'`
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    uploadLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    uploadLog "Curl return code: $TLSRet, http code: $http_code"
 
     logTLSError $TLSRet "Codebig SSR" $FQDN
-    uploadLog "Curl return code : $TLSRet"
 }
 
 #TLS Function for Direct communication
@@ -445,7 +449,7 @@ sendTLSSSRRequest()
         if [ "$useXpkiMtlsLogupload" == "true" ]; then
             msg_tls_source="mTLS certificate from xPKI"
             uploadLog "Connect with $msg_tls_source"
-            CURL_CMD="curl --cert-type P12 --cert /opt/certs/devicecert_1.pk12:$(/usr/bin/rdkssacli "{STOR=GET,SRC=kquhqtoczcbx,DST=/dev/stdout}") -w '%{http_code}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
+            CURL_CMD="curl --cert-type P12 --cert /opt/certs/devicecert_1.pk12:$(/usr/bin/rdkssacli "{STOR=GET,SRC=kquhqtoczcbx,DST=/dev/stdout}") -w '%{http_code} %{remote_ip} %{remote_port}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
         elif [ -f /etc/ssl/certs/cpe-clnt.xcal.tv.cert.pem ]  && [ "$MODEL_NUM" == "SX022AN" ]; then
             msg_tls_source="mTLS certificate from RDK-CA"
             uploadLog "Connect with $msg_tls_source"
@@ -460,7 +464,7 @@ sendTLSSSRRequest()
             if [ ! -f "$ID" ]; then
                 uploadLog "Error: Getconfig file failed"
             fi
-            CURL_CMD="curl --key /tmp/uydrgopwxyem --cert /etc/ssl/certs/cpe-clnt.xcal.tv.cert.pem -w '%{http_code}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
+            CURL_CMD="curl --key /tmp/uydrgopwxyem --cert /etc/ssl/certs/cpe-clnt.xcal.tv.cert.pem -w '%{http_code} %{remote_ip} %{remote_port}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
         elif [ -f /etc/ssl/certs/staticXpkiCrt.pk12 ]; then
             msg_tls_source="mTLS using static xpki certificate"
             uploadLog "Connect with $msg_tls_source"
@@ -475,19 +479,23 @@ sendTLSSSRRequest()
             if [ ! -f "$ID" ]; then
                 uploadLog "Error: Getconfig file failed"
             fi
-            CURL_CMD="curl --cert-type P12 --cert /etc/ssl/certs/staticXpkiCrt.pk12:$(cat $ID) -w '%{http_code}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
+            CURL_CMD="curl --cert-type P12 --cert /etc/ssl/certs/staticXpkiCrt.pk12:$(cat $ID) -w '%{http_code} %{remote_ip} %{remote_port}\n' -d \"filename=$1\" $URLENCODE_STRING -o \"$FILENAME\" \"$CLOUD_URL\" --connect-timeout $CURL_TLS_TIMEOUT -m 10"
         fi
 
     if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
         CURL_CMD="$CURL_CMD --cert-status"
     fi
     uploadLog "CURL_CMD: `echo "$CURL_CMD" | sed -e 's#devicecert_1.*-w#devicecert_1.pk12<hidden key> -w#g' | sed -e 's#staticXpkiCrt.*-w#staticXpkiCrt.pk12<hidden key> -w#g'`"
-    eval $CURL_CMD > $HTTP_CODE
+    eval $CURL_CMD > $CURL_INFO
     TLSRet=$?
     FQDN=`echo "$CLOUD_URL" |awk -F/ '{print $3}'`
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    uploadLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    uploadLog "Connect with $msg_tls_source Curl return code: $TLSRet, http code: $http_code"
 
     logTLSError $TLSRet "SSR" $FQDN
-    uploadLog "Connect with $msg_tls_source Curl return code : $TLSRet"
 }
 
 #Check if Codebig is allowed
@@ -570,7 +578,7 @@ HttpLogUpload()
                 do
                     uploadLog "HttpLogUpload: Attempting Codebig log upload"
                     DoCodebigSSR $1
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ "$http_code" = "200" ]; then      # anything other than success causes retries
                         uploadLog "HttpLogUpload: Codebig log upload Success: ret=$ret httpcode=$http_code"
                         IsDirectBlocked
@@ -597,7 +605,7 @@ HttpLogUpload()
                     uploadLog "HttpLogUpload: Codebig log upload failed: httpcode=$http_code, attempting direct"
                     sendTLSSSRRequest $1
                     ret=$TLSRet
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ "$http_code" != "200" ] && [ "$http_code" != "404" ]; then
                         uploadLog "HttpLogUpload: Direct log attempt failover failed return=$ret, httpcode=$http_code"
                     else
@@ -625,7 +633,7 @@ HttpLogUpload()
                 uploadLog "HttpLogUpload: Attempting direct log upload"
                 sendTLSSSRRequest $1
                 ret=$TLSRet
-                http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                http_code=$(awk '{print $1}' $CURL_INFO)
                 if [ "$http_code" = "200" ];then       # anything other than success causes retries
                     uploadLog "HttpLogUpload: Direct log upload Success: httpcode=$http_code"
                     break
@@ -651,7 +659,7 @@ HttpLogUpload()
                     do
                         uploadLog "HttpLogUpload: Direct log upload failed: httpcode=$http_code, attempting Codebig"
                         DoCodebigSSR $1
-                        http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+			http_code=$(awk '{print $1}' $CURL_INFO)
                         if [ "$http_code" = "200" ]; then
                             uploadLog "HttpLogUpload: CodeBig log upload Success: httpcode=$http_code "
                             UseCodebig=1
@@ -698,30 +706,33 @@ HttpLogUpload()
         NewUrl=`echo $NewUrl | sed "s/http:/https:/g"`
         uploadLog "Attempting $TLS connection for Uploading Logs to S3 Amazon server"
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-            CURL_CMD="curl $TLS -w '%{http_code}\n' -T \"$1\" -o \"$FILENAME\" $NewUrl --cert-status --connect-timeout 60 -m 120 -v"
+            CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -T \"$1\" -o \"$FILENAME\" $NewUrl --cert-status --connect-timeout 60 -m 120 -v"
         else
-            CURL_CMD="curl $TLS -w '%{http_code}\n' -T \"$1\" -o \"$FILENAME\" $NewUrl --connect-timeout 60 -m 120 -v"
+            CURL_CMD="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -T \"$1\" -o \"$FILENAME\" $NewUrl --connect-timeout 60 -m 120 -v"
         fi
         # RDK-20447 --- https://ccp.sys.comcast.net/browse/RDK-20447
         #Modified the NewUrl value to remove the signature parameter & its value from loggging in to a decmscript.log file
         RemSignature=`echo $NewUrl | sed "s/AWSAccessKeyId=.*Signature=.*&//g;s/.*https/https/g"`
         if [ -f $EnableOCSPStapling ] || [ -f $EnableOCSP ]; then
-            LogCurlCmd="curl $TLS -w '%{http_code}\n' -T \"$1\" -o \"$FILENAME\" \"$RemSignature\" --cert-status --connect-timeout 60 -m 120 -v"
+            LogCurlCmd="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -T \"$1\" -o \"$FILENAME\" \"$RemSignature\" --cert-status --connect-timeout 60 -m 120 -v"
         else
-            LogCurlCmd="curl $TLS -w '%{http_code}\n' -T \"$1\" -o \"$FILENAME\" \"$RemSignature\" --connect-timeout 60 -m 120 -v"
+            LogCurlCmd="curl $TLS -w '%{http_code} %{remote_ip} %{remote_port}\n' -T \"$1\" -o \"$FILENAME\" \"$RemSignature\" --connect-timeout 60 -m 120 -v"
         fi
         uploadLog "CURL_CMD: $LogCurlCmd"
         #RDK-20447 --End
 
-        eval $CURL_CMD > $HTTP_CODE
+        eval $CURL_CMD > $CURL_INFO
         ret=$?
 	FQDN=`echo "$NewUrl"|awk -F/ '{print $3}'`
         logTLSError $ret "S3" $FQDN
-        http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+        http_code=$(awk '{print $1}' $CURL_INFO)
+        server_ip=$(awk '{print $2}' $CURL_INFO)
+        port_num=$(awk '{print $3}' $CURL_INFO)
+        uploadLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+        uploadLog "Curl return code: $ret, http code: $http_code"
         rm $FILENAME
-        # Curl ret and http_code
-        uploadLog "ret = $ret http_code: $http_code"
-        if [ "$ret" = "0" ] && [ "$http_code" = 200 ]; then
+
+	if [ "$ret" = "0" ] && [ "$http_code" = 200 ]; then
              t2CountNotify "TEST_lu_success"
         fi
 
@@ -734,17 +745,19 @@ HttpLogUpload()
                 fi
                 uploadLog "Trying logupload through Proxy server"
                 S3_Bucket=`echo $CURL_CMD | sed "s|.*https://||g" | cut -d "/" -f1`
-
                 CURL_CMD=`echo $CURL_CMD | sed "s|$S3_Bucket|$PROXY_BUCKET|g" | sed 's|?.*"|"|g'`
                 LogCurlCmd=`echo $LogCurlCmd | sed "s|$S3_Bucket|$PROXY_BUCKET|g" | sed 's|?.*"|"|g'`
                 uploadLog "CURL_CMD: $LogCurlCmd"
 
-                eval $CURL_CMD > $HTTP_CODE
+                eval $CURL_CMD > $CURL_INFO
                 ret=$?
-                http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                http_code=$(awk '{print $1}' $CURL_INFO)
+                server_ip=$(awk '{print $2}' $CURL_INFO)
+                port_num=$(awk '{print $3}' $CURL_INFO)
+                uploadLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+                uploadLog "Curl return code: $ret, http code: $http_code"
                 rm $FILENAME
-                # Curl ret and http_code
-                uploadLog "ret = $ret http_code: $http_code"
+
                 if [ "$ret" = "0" ] && [ "$http_code" = 200 ]; then
                       t2CountNotify "TEST_lu_success"
                 fi

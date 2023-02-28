@@ -74,7 +74,7 @@ RCDL_FLAG="/tmp/device_initiated_rcdl_in_progress"       # Used for XG platforms
 DNDL_INPROGRESS_FLAG="/tmp/.imageDnldInProgress"         # Used for XI platforms  
 
 # File to save http code
-HTTP_CODE="/tmp/rcdl_curl_httpcode"
+CURL_INFO="/tmp/rcdl_curl_info"
 
 DnldURLvalue="/opt/.dnldURL"
 
@@ -324,27 +324,31 @@ sendTLSRequest()
     if [ $CodebigFlag -eq 1 ]; then
        swupdateLog "sendTLSRequest: Using $TLS codebig connection"
        if [ -f $EnableOCSPstaple ] || [ -f $EnableOCSP ]; then
-          CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -o \"$DIFW_PATH/$UPGRADE_FILE\" \"$imageHTTPURL\""
+          CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -o \"$DIFW_PATH/$UPGRADE_FILE\" \"$imageHTTPURL\""
           swupdateLog "Codebig enabled ==> CURL_CMD: $CURL_CMD"
        else
-          CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -o \"$DIFW_PATH/$UPGRADE_FILE\" \"$imageHTTPURL\""
+          CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -o \"$DIFW_PATH/$UPGRADE_FILE\" \"$imageHTTPURL\""
           swupdateLog "Codebig enabled ==> CURL_CMD: $CURL_CMD"
        fi
     else
        swupdateLog "sendTLSRequest: Using $TLS direct connection"
        if [ -f $EnableOCSPstaple ] || [ -f $EnableOCSP ]; then
-          CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLO \"$imageHTTPURL\""
+          CURL_CMD="curl $TLS --cert-status --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\""
           swupdateLog "Codebig not enabled ==> CURL_CMD: $CURL_CMD"
        else
-          CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code}\n' -fgLO \"$imageHTTPURL\""
+          CURL_CMD="curl $TLS --connect-timeout $CURL_TLS_TIMEOUT -w '%{http_code} %{remote_ip} %{remote_port}\n' -fgLO \"$imageHTTPURL\""
           swupdateLog "Codebig not enabled ==> CURL_CMD: $CURL_CMD"
        fi
     fi
-    eval $CURL_CMD > $HTTP_CODE
+    eval $CURL_CMD > $CURL_INFO
 
     TLSRet=$?
     FQDN=`echo "$imageHTTPURL" | awk -F/ '{printf $3}'`
-    swupdateLog "Curl return code : $TLSRet"
+    http_code=$(awk '{print $1}' $CURL_INFO)
+    server_ip=$(awk '{print $2}' $CURL_INFO)
+    port_num=$(awk '{print $3}' $CURL_INFO)
+    swupdateLog "Curl Connected to $FQDN ($server_ip) port $port_num"
+    swupdateLog "Curl return code : $TLSRet, http code: $http_code"
     
     case $TLSRet in
         35|51|53|54|58|59|60|64|66|77|80|82|83|90|91)
@@ -427,7 +431,7 @@ imageDownloadToLocalServer ()
     else
         sendTLSRequest $CodebigFlag
         ret=$?
-        http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+        http_code=$(awk '{print $1}' $CURL_INFO)
     fi
 
     if [ $ret -ne 0 ] || [ "$http_code" != "200" ]; then
@@ -574,7 +578,7 @@ ProcessImageUpgradeRequest()
                     getCodebigUrl
                     imageDownloadToLocalServer $cb_signed_request $UpgradeFile $CodebigFlag
                     resp=$?
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ $resp -eq 0 ] && [ "$http_code" = "200" ]; then
                         swupdateLog "ProcessImageUpgradeRequest: Codebig firmware download Success - ret:$resp, httpcode:$http_code"
                         IsDirectBlocked
@@ -601,7 +605,7 @@ ProcessImageUpgradeRequest()
                     CodebigFlag=0
                     imageDownloadToLocalServer $UpgradeLocation $UpgradeFile $CodebigFlag
                     resp=$?
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ "$http_code" != "200" ] && [ "$http_code" != "404" ]; then
                         swupdateLog "ProcessImageUpgradeRequest: Direct failover firmware download failed - ret:$resp, httpcode:$http_code"
                     else
@@ -627,7 +631,7 @@ ProcessImageUpgradeRequest()
                     CodebigFlag=0
                     imageDownloadToLocalServer $UpgradeLocation $UpgradeFile $CodebigFlag
                     resp=$?
-                    http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                    http_code=$(awk '{print $1}' $CURL_INFO)
                     if [ $resp -eq 0 ] && [ "$http_code" = "200" ]; then
                        swupdateLog "ProcessImageUpgradeRequest: Direct firmware download success - ret:$resp, httpcode:$http_code"
                        break
@@ -654,7 +658,7 @@ ProcessImageUpgradeRequest()
                             getCodebigUrl
                             imageDownloadToLocalServer $cb_signed_request $UpgradeFile $CodebigFlag
                             resp=$?
-                            http_code=$(awk -F\" '{print $1}' $HTTP_CODE)
+                            http_code=$(awk '{print $1}' $CURL_INFO)
                             if [ $resp -eq 0 ] && [ "$http_code" = "200" ]; then
                                 swupdateLog "ProcessImageUpgradeRequest: Codebig firmware download success - ret:$resp, httpcode:$http_code"
                                 CodebigFlag=1
@@ -749,9 +753,9 @@ fi
 cleanup()
 {
     swupdateLog "cleanup..."
-    if [ -f $HTTP_CODE ]; then
+    if [ -f $CURL_INFO ]; then
         swupdateLog "http code file removed"
-        rm -f $HTTP_CODE
+        rm -f $CURL_INFO
     fi
     if [ -f $RCDL_FLAG ]; then
         swupdateLog "Lock removed"

@@ -50,8 +50,11 @@ PREVIOUS_FLASHED_IMAGE="/opt/previous_flashed_file_name"
 CURRENTLY_RUNNING_IMAGE="/tmp/currently_running_image_name"
 WAREHOUSE_ENV="$RAMDISK_PATH/warehouse_mode_active"
 FW_STATE_UNINITIALIZED=0
+MAINT_FWDOWNLOAD_ERROR=9
+MAINT_FWDOWNLOAD_INPROGRESS=15
 MIB_STATUS_FILE="/opt/fwdnldstatus.txt"
 WAREHOUSE_ENV="$RAMDISK_PATH/warehouse_mode_active"
+SCRIPTFUNC="sh $RDK_PATH/deviceInitiatedFWDnld.sh"
 
 #Log framework to print timestamp and source script name
 swupdateLog()
@@ -66,6 +69,39 @@ eventSender()
     fi
 }
 
+if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
+    abort_trap_func()
+    {
+       swupdateLog "Caught ABORT signal, exiting"
+       if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
+           cdlpid=`pidof rdkvfwupgrader`
+           sig="-USR1"
+       else
+           # look for PID with name in $SCRIPTFUNC that has this func as parent
+           cdlpid=`pgrep -d' ' -P $$ -f "$SCRIPTFUNC"`
+           sig="-ABRT"
+       fi
+       if [ "$cdlpid" != "" ]; then
+           swupdateLog "Killing $cdlpid with $sig"
+           kill $sig $cdlpid
+       else
+           # if the downloader (rdkvfwupgrader or $SCRIPTFUNC) wasn't found and killed
+           # we need to send events from here. Otherwise, the downloader sends it.
+           eventSender "FirmwareStateEvent" $FW_STATE_UNINITIALIZED
+           eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
+           swupdateLog "NOT Killing cdlpid"
+       fi
+
+       trap - SIGABRT
+       exit 0
+    }
+    # must tell MaintenanceManager download is started in this script. The downloader
+    # may not start for a while.
+    eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
+    trap 'abort_trap_func' SIGABRT
+
+fi
+
 triggerType=1
 retry=0
 
@@ -79,14 +115,13 @@ swupdateLog "trigger type=$triggerType and retry=$retry"
 if [ -f /tmp/DIFD.pid ]; then
     pid=`cat /tmp/DIFD.pid`
     if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
-	processName=`cat /proc/$pid/cmdline`
+        processName=`cat /proc/$pid/cmdline`
         swupdateLog "proc entry process name: $processName"
         if echo "$processName" | grep -q "deviceInitiatedFWDnld.sh"; then
             swupdateLog "[$0]: proc entry cmdline and process name matched."
             swupdateLog "device initiated firmware download is already in progress.."
             swupdateLog "So Exiting without triggering device initiated firmware download."
             if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
-               MAINT_FWDOWNLOAD_INPROGRESS=15   
                eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
             fi
             #file lock /tmp/DIFD.pid will be cleared once first instance of deviceInitiatedFWDnld.sh is complete
@@ -116,11 +151,17 @@ fi
 sed -i '/FwUpdateState|.*/d' $MIB_STATUS_FILE
 echo "FwUpdateState|Uninitialized" >> $MIB_STATUS_FILE
 
-# Adding a sleep of 1 minute to avoid the initial 
+# Adding a sleep of 1.5 minutes to avoid the initial
 # CPU load due to ip address check. During boot script call without parameter. And from cron job it call with parameter
 # retry and trigger type
+# looping with a short sleep allows abort signal to be caught and processed quicker than sleeping for 90 seconds
 if [ $# -ne 2 ]; then
-    sleep 90
+    retryCount=0
+    while [ $retryCount -lt 90 ]
+    do
+        sleep 1
+        retryCount=$((retryCount + 1))
+    done
 fi
 
 if [ -f $CDL_FLASHED_IMAGE ]
@@ -218,37 +259,10 @@ do
         if [ -n "$cron" ]; then
             if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
                 $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
-                sleep 1
-                rdkvpid=`pidof rdkvfwupgrader`
-                swupdateLog "rdkvpid=$rdkvpid"
-		wait $rdkvpid
-                result=$?
-		if [ $result -eq 1 ]; then
-                    swupdateLog "rdkvfwupgrader return 1 so exiting"
-		    exit 0
-	        fi
-                if [ $result -ne 0 ]; then
-                    swupdateLog "curl_result = $result, failover to script"
-                    swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
-                    sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 1 >> /opt/logs/swupdate.log 2>&1 &
-                    exit 0
-		else
-                    swupdateLog "Download return curl_result=$result"
-                    exit 0
-                fi
-            else
-                swupdateLog "Triggering deviceInitiatedFWDnld.sh with no retries"
-                sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
-                exit 0
-	    fi
-        else
-            swupdateLog "Failed to read  'urn:settings:CheckSchedule:cron' from /tmp/DCMSettings.conf."
-	    if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
-                $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
-		sleep 1
-		rdkvpid=`pidof rdkvfwupgrader`
-                swupdateLog "rdkvpid=$rdkvpid"
-                wait $rdkvpid
+# wait requires the child PID for $XCONF_BIN return value to be valid
+                cdlpid=`pidof rdkvfwupgrader`
+                wait $cdlpid
+                sleep 1    # because?
                 result=$?
                 if [ $result -eq 1 ]; then
                     swupdateLog "rdkvfwupgrader return 1 so exiting"
@@ -257,15 +271,46 @@ do
                 if [ $result -ne 0 ]; then
                     swupdateLog "curl_result = $result, failover to script"
                     swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
-                    sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 1 >> /opt/logs/swupdate.log 2>&1 &
+                    $SCRIPTFUNC 0 1 >> /opt/logs/swupdate.log 2>&1 &
+                    wait
                     exit 0
-		else
+                else
                     swupdateLog "Download return curl_result=$result"
                     exit 0
                 fi
-	    else
+            else
+                swupdateLog "Triggering deviceInitiatedFWDnld.sh with no retries"
+                $SCRIPTFUNC $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+                wait
+                exit 0
+            fi
+        else
+            swupdateLog "Failed to read  'urn:settings:CheckSchedule:cron' from /tmp/DCMSettings.conf."
+            if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
+                $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+# wait requires the child PID for $XCONF_BIN return value to be valid
+                cdlpid=`pidof rdkvfwupgrader`
+                wait $cdlpid
+                sleep 1    # because?
+                result=$?
+                if [ $result -eq 1 ]; then
+                    swupdateLog "rdkvfwupgrader return 1 so exiting"
+                    exit 0
+                fi
+                if [ $result -ne 0 ]; then
+                    swupdateLog "curl_result = $result, failover to script"
+                    swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
+                    $SCRIPTFUNC 0 1 >> /opt/logs/swupdate.log 2>&1 &
+                    wait
+                    exit 0
+                else
+                    swupdateLog "Download return curl_result=$result"
+                    exit 0
+                fi
+            else
                 swupdateLog "Triggering deviceInitiatedFWDnld.sh with 3 retries"
-                sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+                $SCRIPTFUNC $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+                wait
                 exit 0
             fi
         fi
@@ -274,15 +319,15 @@ do
     else
         swupdateLog "$DCM_CONF file is missing."
         sleep $RETRY_DELAY
-      fi
+    fi
 done
 
 if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
     $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
-    sleep 1
-    rdkvpid=`pidof rdkvfwupgrader`
-    swupdateLog "rdkvpid=$rdkvpid"
-    wait $rdkvpid
+# wait requires the child PID for $XCONF_BIN return value to be valid
+    cdlpid=`pidof rdkvfwupgrader`
+    wait $cdlpid
+    sleep 1    # because?
     result=$?
     if [ $result -eq 1 ]; then
         swupdateLog "rdkvfwupgrader return 1 so exiting"
@@ -291,11 +336,13 @@ if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
     if [ $result -ne 0 ]; then
         swupdateLog "curl_result = $result, failover to script"
         swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
-        sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+        $SCRIPTFUNC $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+        wait
         exit 0
     fi
 else
     swupdateLog "Triggering deviceInitiatedFWDnld.sh with 3 retries"
-    sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+    $SCRIPTFUNC $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
+    wait
     exit 0
 fi

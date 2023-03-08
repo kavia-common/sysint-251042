@@ -1549,6 +1549,7 @@ interrupt_download()
     if [ "$PID_PWRSTATE" != "" ]; then
         kill -9 $PID_PWRSTATE
     fi
+    updateUpgradeFlag "remove"
 
     #Notify Maintenance Manager, So that Maintenance thread can proceed  to next script.
     eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
@@ -1568,7 +1569,10 @@ interrupt_download_onabort()
         rm -rf "$FWDNLD_PID_FILE"
         rm -rf  /tmp/DIFD.pid
 
-        eventManager $FirmwareStateEvent $IMAGE_FWDNLD_UNINITIALIZED
+        updateUpgradeFlag "remove"
+
+        eventManager "FirmwareStateEvent" $IMAGE_FWDNLD_UNINITIALIZED
+        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
 
         trap - SIGABRT
 

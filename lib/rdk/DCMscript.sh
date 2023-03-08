@@ -789,8 +789,8 @@ scheduleSupplementaryServices()
     fi
 
     if [ -n "$difdCron" ]; then
-        dcmLog "Configuring cron job for deviceInitiatedFWDnld.sh"
-        sh /lib/rdk/cronjobs_update.sh "update" "deviceInitiatedFWDnld.sh" "$difdCron /bin/sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 2 >> /opt/logs/swupdate.log 2>&1"
+        dcmLog "Configuring cron job for swupdate_utility.sh"
+        sh /lib/rdk/cronjobs_update.sh "update" "swupdate_utility.sh" "$difdCron /bin/sh $RDK_PATH/swupdate_utility.sh 0 2 >> /opt/logs/swupdate.log 2>&1"
     fi
 }
 
@@ -1062,8 +1062,8 @@ do
                 cron=`cat /tmp/DCMSettings.conf | grep 'urn:settings:CheckSchedule:cron' | cut -d '=' -f2`
                 if [ -n "$cron" ]; then
                     cron_update=1 
-                    dcmLog "Configuring cron job for deviceInitiatedFWDnld.sh"
-                    sh /lib/rdk/cronjobs_update.sh "update" "deviceInitiatedFWDnld.sh" "$cron /bin/sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 2 >> /opt/logs/swupdate.log 2>&1"
+                    dcmLog "Configuring cron job for swupdate_utility.sh"
+                    sh /lib/rdk/cronjobs_update.sh "update" "swupdate_utility.sh" "$cron /bin/sh $RDK_PATH/swupdate_utility.sh 0 2 >> /opt/logs/swupdate.log 2>&1"
 		fi	
                         
                 if [ $cron_update -eq 1 ]; then

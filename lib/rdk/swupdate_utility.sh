@@ -66,6 +66,15 @@ eventSender()
     fi
 }
 
+triggerType=1
+retry=0
+
+if [ $# -eq 2 ]; then
+    triggerType=$2
+    retry=$1
+fi
+swupdateLog "trigger type=$triggerType and retry=$retry"
+
 #this is to avoid posting events and state changes when deviceInitiatedFWDnld.sh is already in progress.
 if [ -f /tmp/DIFD.pid ]; then
     pid=`cat /tmp/DIFD.pid`
@@ -97,8 +106,11 @@ sed -i '/FwUpdateState|.*/d' $MIB_STATUS_FILE
 echo "FwUpdateState|Uninitialized" >> $MIB_STATUS_FILE
 
 # Adding a sleep of 1 minute to avoid the initial 
-# CPU load due to ip address check
-sleep 90
+# CPU load due to ip address check. During boot script call without parameter. And from cron job it call with parameter
+# retry and trigger type
+if [ $# -ne 2 ]; then
+    sleep 90
+fi
 
 if [ -f $CDL_FLASHED_IMAGE ]
 then
@@ -179,10 +191,10 @@ if [ -z "$DIRECTCDN" ]; then
 fi
 swupdateLog "RDKFirmwareUpgrader rfc Status=$RDKVFW_UPGRADER and DIRECTCDN=$DIRECTCDN"
 XCONF_BIN="/usr/bin/rdkvfwupgrader"
-SCRIPT_METHODE_DOWNLOAD="true"
+SCRIPT_METHOD_DOWNLOAD="true"
 if [ "x$RDKVFW_UPGRADER" = "xtrue" ] && [ "$DIRECTCDN" != "true"  ]; then
     if [ -f $XCONF_BIN ]; then
-        SCRIPT_METHODE_DOWNLOAD="false"
+        SCRIPT_METHOD_DOWNLOAD="false"
     else
         swupdateLog "Missing $XCONF_BIN, failover to script"
     fi
@@ -193,8 +205,8 @@ do
       if [ -f "$DCM_CONF" ] ; then
         cron=`cat $DCM_CONF | grep 'urn:settings:CheckSchedule:cron' | cut -d '=' -f2`
         if [ -n "$cron" ]; then
-            if [ "x$SCRIPT_METHODE_DOWNLOAD" = "xfalse" ]; then
-                $XCONF_BIN "0" "1" >> /opt/logs/swupdate.log 2>&1 &
+            if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
+                $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
                 sleep 1
                 rdkvpid=`pidof rdkvfwupgrader`
                 swupdateLog "rdkvpid=$rdkvpid"
@@ -215,13 +227,13 @@ do
                 fi
             else
                 swupdateLog "Triggering deviceInitiatedFWDnld.sh with no retries"
-                sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 1 >> /opt/logs/swupdate.log 2>&1 &
+                sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
                 exit 0
 	    fi
         else
             swupdateLog "Failed to read  'urn:settings:CheckSchedule:cron' from /tmp/DCMSettings.conf."
-	    if [ "x$SCRIPT_METHODE_DOWNLOAD" = "xfalse" ]; then
-                $XCONF_BIN "0" "1" >> /opt/logs/swupdate.log 2>&1 &
+	    if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
+                $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
 		sleep 1
 		rdkvpid=`pidof rdkvfwupgrader`
                 swupdateLog "rdkvpid=$rdkvpid"
@@ -242,7 +254,7 @@ do
                 fi
 	    else
                 swupdateLog "Triggering deviceInitiatedFWDnld.sh with 3 retries"
-                sh $RDK_PATH/deviceInitiatedFWDnld.sh 3 1 >> /opt/logs/swupdate.log 2>&1 &
+                sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
                 exit 0
             fi
         fi
@@ -254,8 +266,8 @@ do
       fi
 done
 
-if [ "x$SCRIPT_METHODE_DOWNLOAD" = "xfalse" ]; then
-    $XCONF_BIN "0" "1" >> /opt/logs/swupdate.log 2>&1 &
+if [ "x$SCRIPT_METHOD_DOWNLOAD" = "xfalse" ]; then
+    $XCONF_BIN $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
     sleep 1
     rdkvpid=`pidof rdkvfwupgrader`
     swupdateLog "rdkvpid=$rdkvpid"
@@ -268,11 +280,11 @@ if [ "x$SCRIPT_METHODE_DOWNLOAD" = "xfalse" ]; then
     if [ $result -ne 0 ]; then
         swupdateLog "curl_result = $result, failover to script"
         swupdateLog "Triggering failover to deviceInitiatedFWDnld.sh with no retries"
-        sh $RDK_PATH/deviceInitiatedFWDnld.sh 0 1 >> /opt/logs/swupdate.log 2>&1 &
+        sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
         exit 0
     fi
 else
     swupdateLog "Triggering deviceInitiatedFWDnld.sh with 3 retries"
-    sh $RDK_PATH/deviceInitiatedFWDnld.sh 3 1 >> /opt/logs/swupdate.log 2>&1 &
+    sh $RDK_PATH/deviceInitiatedFWDnld.sh $retry $triggerType >> /opt/logs/swupdate.log 2>&1 &
     exit 0
 fi

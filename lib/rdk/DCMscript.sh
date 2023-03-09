@@ -247,10 +247,10 @@ if [ "$BUILD_TYPE" != "prod" ] && [ -f /opt/dcm.properties ]; then
     dcmLog "opt override is present. Ignore settings from Bootstrap config"
 else
    #check if we have bootstrap parameter
-   bootstrap_upload_httplink=$(tr181Set Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Bootstrap.SsrUrl 2>&1 > /dev/null)
+   bootstrap_upload_httplink=$(tr181Set Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.LogUploadEndpoint.URL 2>&1 > /dev/null)
    if [ ! -z "$bootstrap_upload_httplink" ]; then
        dcmLog "Overriding the upload url with bootstrap url"
-       upload_httplink="$bootstrap_upload_httplink/cgi-bin/S3.cgi"
+       upload_httplink="$bootstrap_upload_httplink"
    fi
 fi
 

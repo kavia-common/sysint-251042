@@ -263,3 +263,11 @@ if [ $INPUT_PARAMETER -lt 1 ]; then
     echo "`Timestamp` SearchAndDiscovery not running in container mode" >> $LOGFILE
   fi
 fi
+
+if [ "$BUILD_TYPE" = "vbn" ]; then
+    sed -i '/"portForwarding":/a "hostToContainer": [\n{\n"protocol": "tcp",\n"port":10000\n}\n],' /opt/persistent/rdkservices/ResidentApp/Container/config.json
+    sed -i '/"portForwarding":/a "hostToContainer": [\n{\n"protocol": "tcp",\n"port":10001\n}\n],' /opt/persistent/rdkservices/HtmlApp/Container/config.json
+    sed -i '/"portForwarding":/a "hostToContainer": [\n{\n"protocol": "tcp",\n"port":10002\n}\n],' /opt/persistent/rdkservices/LightningApp/Container/config.json
+    sed -i '/"portForwarding":/a "hostToContainer": [\n{\n"protocol": "tcp",\n"port":10003\n}\n],' /opt/persistent/rdkservices/SearchAndDiscoveryApp/Container/config.json
+    echo "`Timestamp` Web Inspector ports opened for VBN builds" >> $LOGFILE
+fi

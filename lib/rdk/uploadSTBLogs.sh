@@ -83,6 +83,11 @@ prevUploadFlag=0
 EnableOCSPStapling="/tmp/.EnableOCSPStapling"
 EnableOCSP="/tmp/.EnableOCSPCA"
 
+# Log upload states
+LOG_UPLOAD_SUCCESS=0
+LOG_UPLOAD_FAILED=1
+LOG_UPLOAD_ABORTED=2
+
 #Common Logging Function
 uploadLog() {
     echo "`/bin/timestamp`: $0: $*" >> $DCM_LOG_FILE
@@ -1137,6 +1142,12 @@ else
 
     if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
         trap - SIGABRT
+    fi
+
+    if [ "$maintenance_error_flag" -eq 1 ]; then
+        eventSender "LogUploadEvent" $LOG_UPLOAD_FAILED
+    else
+        eventSender "LogUploadEvent" $LOG_UPLOAD_SUCCESS
     fi
 
     if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then

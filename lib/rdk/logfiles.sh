@@ -497,6 +497,9 @@ if [ "$DEVICE_TYPE" ==  "XHC1" ];then
 
         telemetry2Log="telemetry_log.txt"
         telemetry2LogsBackup="telemetry_log.txt.*"
+
+        ntpLog="ntp.log"
+        ntpLogsBackup="ntp.log.*"
 fi
 
 if [ "$HDD_ENABLED" = "false" ]; then
@@ -724,6 +727,7 @@ backupAppBackupLogFiles()
         moveFiles $opern $source $netmonitorLogsBackup $destn
         moveFiles $opern $source $rdkcProviderLogBackup $destn
         moveFiles $opern $source $telemetry2LogsBackup $destn
+        moveFiles $opern $source $ntpLogsBackup $destn
      else
      	moveFiles $opern $source $mocaStatusLogsBackup $destn
         moveFiles $opern $source $mocaDriverLogsBackup $destn

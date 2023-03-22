@@ -184,14 +184,50 @@ getInstalledRdmManifestVersion()
 }
 
 
+### getModel use to get model number. This is use to support rdkvfwupgrader
+### Returns the model number
+###
+getModel()
+{
+   model=""
+   modelFile="/opt/persistent/.model"
+   if [ "$DEVICE_TYPE" != "mediaclient" ]; then
+      snmpCommunityVal=`head -n 1 /tmp/snmpd.conf | awk '{print $4}'`
+      model=`snmpget -Os -v 2c -c "$snmpCommunityVal" 192.168.100.1 sysDescr.0 | cut -d ":" -f7 | cut -d " " -f2 | sed 's/[>"]//g'`
+      model=`echo $model | sed  "s/ //g"`
+      [ $? -ne 0 ] && model=""
+      [ "$logEnabled" == "true" ] && echo "getDeviceDetails:`uptime | cut -f1 -d ','`, Got model : $model"
+      [[ "$model" != "$MODEL_NUM"* ]] && model=""
+      [ "$model" == "$MODEL_NUM" ] && model=""
 
-
+      if [ "$model" != "" ]; then
+          if [ -f $modelFile ] && [ "$model" != "`cat $modelFile`" ] || [ ! -f $modelFile ]; then
+              echo "$model" > $modelFile
+          fi
+      elif [ -f $modelFile ]; then
+           model=`cat $modelFile`
+      fi
+      swupdateLog "cdlSupport.sh : Device type is: $DEVICE_TYPE and modelnum: $model"
+      ## Below logic if after all above operation model is empty use device.property model num
+      if [ "$model" == "" ]; then
+          swupdateLog "cdlSupport.sh : Unable to get model number using snmpget. So use device.property:$MODEL_NUM"
+          echo -n $MODEL_NUM
+      else
+	  echo -n $model
+      fi
+   else
+      swupdateLog "cdlSupport.sh : Device type is: $DEVICE_TYPE and modelnum: $MODEL_NUM"
+      echo -n $MODEL_NUM
+   fi
+}
 
 # main app here
 if [ "x$1" = "xgetInstalledRdmManifestVersion" ]; then
     getInstalledRdmManifestVersion
 elif [ "x$1" = "xgetInstalledBundleList" ]; then
     getInstalledBundleList
+elif [ "x$1" = "xgetModel" ]; then
+    getModel
 else
     echo "ERROR: unknown $1"
 fi

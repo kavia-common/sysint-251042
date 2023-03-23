@@ -164,6 +164,11 @@ enableWebkitContainer()
       # Set htmlapp-specific permissions
       mkdir /run/HtmlApp/
       chown -R dobbyapp:dobbyapp /run/HtmlApp
+
+      # Remove image file created due to loopback mount
+      if [ -f "/media/apps/.cache/htmlapp.img" ]; then
+        rm /media/apps/.cache/htmlapp.img
+      fi
     else
       echo "`Timestamp` Failed to setup HtmlApp container" >> $LOGFILE
     fi
@@ -178,6 +183,11 @@ enableWebkitContainer()
       # Set lightningapp-specific permissions
       mkdir /run/LightningApp/
       chown -R dobbyapp:dobbyapp /run/LightningApp
+
+      # Remove image file created due to loopback mount
+      if [ -f "/media/apps/.cache/lightningapp.img" ]; then
+        rm /media/apps/.cache/lightningapp.img
+      fi
     else
       echo "`Timestamp` Failed to setup LightningApp container" >> $LOGFILE
     fi
@@ -195,6 +205,11 @@ enableSearchAndDiscoveryContainer()
     # Set SaD-specific permissions
     mkdir /run/SearchAndDiscoveryApp/
     chown -R dobbyapp:dobbyapp /run/SearchAndDiscoveryApp
+
+    # Remove image file created due to loopback mount
+    if [ -f "/media/apps/.cache/searchanddiscovery.img" ]; then
+      rm /media/apps/.cache/searchanddiscovery.img
+    fi
   else
     echo "`Timestamp` Failed to setup SearchAndDiscoveryApp container" >> $LOGFILE
   fi

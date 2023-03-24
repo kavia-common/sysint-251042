@@ -320,11 +320,9 @@ provision_v2() {
   for i in "$@"; do
     if [ $i = "--fetchCredentials" ]; then
       FETCHCREDENTIALS=true
-      break
     fi
     if [ $i = "--reprovision" ]; then
       REPROVISION=true
-      break
     fi
     if [ $i = "--status" ]; then
       RUN_MARKER=true

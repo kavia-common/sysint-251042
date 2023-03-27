@@ -19,22 +19,28 @@
 ##############################################################################
 ##################################################################
 ## Script to do Device Initiated Tr69 Firmware Download
-##  * Flash image 
+##  * Flash image
 ##  * Check for bin file
 ##  * Flash image
 ##  * Call reboot script
 ##################################################################
 
+. /etc/include.properties
 if [ -f /etc/device.properties ];then
      . /etc/device.properties
 fi
 
 # override env if RFC desires
-. $RDK_PATH/rfcOverrides.sh
+if [ -f $RDK_PATH/rfcOverrides.sh ]; then
+    . $RDK_PATH/rfcOverrides.sh
+fi
 
 export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/bin:/lib:/usr/lib:/usr/local/lib:/mnt/nfs/bin
 Imagename=$DIFW_PATH/*.bin
 FLASH_FILE_NAME="/opt/cdl_flashed_file_name"
+
+echo $Imagename
+
 image=`ls $DIFW_PATH/*.bin`
 UPGRADE_FILE=`echo ${image##*/}`
 
@@ -44,20 +50,21 @@ swupdateLog()
     echo "`/bin/timestamp`: $0: $*"
 }
 
-echo $Imagename
 if [ "$Imagename" = "" ]; then
     swupdateLog "Image file name is empty.\n"
     exit -1
 fi
 
-if [ -f /lib/rdk/imageFlasher.sh ]; then
-     sh /lib/rdk/imageFlasher.sh "tr69" "$DIFW_PATH" "$UPGRADE_FILE"
-else
-     swupdateLog "Ensure the platform flashing utility..!"
-fi
+flashState=`/bin/FlashApp -w $Imagename`
 
+if [ -f /lib/rdk/imageFlasher.sh ]; then
+    sh /lib/rdk/imageFlasher.sh "tr69" "$DIFW_PATH" "$UPGRADE_FILE"
+else
+    swupdateLog "Ensure the platform flashing utility..!"
+fi
 swupdateLog "Waiting for the image flash completion..!"
 sleep 120
+
 swupdateLog "Completing the image flash wait..!"
 echo "$flashState" | grep -i 'failed' >  /dev/null
 if [ $? -ne 0 ]; then

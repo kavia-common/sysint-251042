@@ -19,6 +19,7 @@
 ##############################################################################
 
 # Scripts having common utility functions
+. /etc/common.properties
 . /etc/include.properties
 . /etc/device.properties
 . /etc/env_setup.sh
@@ -41,7 +42,7 @@ processCheck()
 
 rebootFunc()
 {
-    #reboot
+    sync
     if [[ $1 == "" ]] && [[ $2 == "" ]]; then
        process=`cat /proc/$PPID/cmdline`
        reason="Rebooting by calling rebootFunc of utils.sh script..."
@@ -54,7 +55,7 @@ rebootFunc()
 
 Timestamp()
 {
-	    date +"%Y-%m-%d %T"
+    date +"%Y-%m-%d %T"
 }
 
 checkProcess()
@@ -80,7 +81,11 @@ setLogFile()
 # Get the MAC address of the machine
 getMacAddressOnly()
 {
-    cat /sys/class/net/${ESTB_INTERFACE}/address | sed -e 's/://g' | tr a-z A-Z
+    if [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+        echo `/bin/MfrUtil devicemac | tail -n 1 | sed 's/://g'`
+    else
+        cat /sys/class/net/${ESTB_INTERFACE}/address | sed -e 's/://g' | tr a-z A-Z
+    fi
 }
 
 # Get the SHA1 checksum
@@ -99,19 +104,11 @@ getIPAddress()
         interface=$ESTB_INTERFACE
     fi
 
-    if [ -f /tmp/.ipv6$interface ]; then
-        IPAddress=`cat /tmp/.ipv6$interface`
-    elif [ -f /tmp/.ipv4$interface ]; then
-        IPAddress=`cat /tmp/.ipv4$interface`
-    else
-        IPAddress=""
-    fi
-
     if [ -z $IPAddress ]; then
         if [ -f /tmp/estb_ipv6 ]; then
-            IPAddress=`ifconfig -a $DEFAULT_ESTB_INTERFACE | grep inet6 | tr -s " " | grep -v Link | cut -d " " -f4 | cut -d "/" -f1 | head -n1`
+            IPAddress=`ifconfig -a $interface | grep inet6 | tr -s " " | grep -v Link | grep -i global | cut -d " " -f4 | cut -d "/" -f1 | tail -n1`
         else
-            IPAddress=`ifconfig -a $ESTB_INTERFACE | grep inet | grep -v inet6 | tr -s ' ' | cut -d ' ' -f3 | sed -e 's/addr://g'`
+            IPAddress=`ifconfig -a $interface | grep inet | grep -v inet6 | tr -s ' ' | cut -d ' ' -f3 | sed -e 's/addr://g' | tail -n1`
         fi
     fi
 
@@ -133,7 +130,11 @@ getIPAddress()
 
 getEstbMacAddress()
 {
-   ifconfig -a $ESTB_INTERFACE | grep $ESTB_INTERFACE | tr -s ' ' | cut -d ' ' -f5 | tr -d '\r\n'
+    if [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+        echo `/bin/MfrUtil devicemac | tail -n 1`
+    else
+        ifconfig -a $ESTB_INTERFACE | grep $ESTB_INTERFACE | tr -s ' ' | cut -d ' ' -f5 | tr -d '\r\n'
+    fi
 }
 
 # Return system uptime in seconds
@@ -141,6 +142,7 @@ Uptime()
 {
      cat /proc/uptime | awk '{ split($1,a,".");  print a[1]; }'
 }
+
 getMoCAInterface()
 {
         if [ -f $PERSISTENT_PATH/moca_interface ] && [ "$BUILD_TYPE" != "prod" ] ; then
@@ -157,6 +159,7 @@ getMoCAInterface()
         fi
         echo $interface
 }
+
 getWiFiInterface()
 {
         if [ -f $PERSISTENT_PATH/wifi_interface ] && [ "$BUILD_TYPE" != "prod" ] ; then
@@ -235,7 +238,7 @@ checkAutoIpDefaultRoute()
 checkIpDefaultRoute()
 {
     gwIpv6Moca=`ip -6 route | grep $MOCA_INTERFACE | awk '/default/ { print $3 }'`
-   if [ ! -z “$gwIpv6Moca” ]; then
+    if [ ! -z “$gwIpv6Moca” ]; then
         echo “`/bin/timestamp` $gwIpv6Moca  ip route is there” >> /opt/logs/tr69agent.log
         return 1
     else
@@ -269,14 +272,16 @@ checkIpDefaultRoute()
 
 getDeviceBluetoothMac()
 {
-    if [ ! "$DEVICE_NAME" == "XiOne" ]; then
+    if [ "$DEVICE_NAME" == "XiOne" ]; then
+        bluetooth_mac=`emmc_read_util bluetoothmac | awk 'NR==4'`
+    elif [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+        bluetooth_mac=`/bin/MfrUtil bluetoothmac | tail -n 1`
+    else
         bluetooth_mac="00:00:00:00:00:00"
         hash hcitool >/dev/null 2>&1
         if [ $? -eq 0 ] ; then
             bluetooth_mac=`hcitool dev |grep hci |cut -d$'\t' -f3|tr -d '\r\n'`
         fi
-    else
-        bluetooth_mac=`emmc_read_util bluetoothmac | awk 'NR==4'`
     fi
     echo $bluetooth_mac
 }
@@ -312,16 +317,41 @@ flushLogger()
 
 getWiFiMacAddress()
 {
-    WiFiMac=`emmc_read_util wifimac | awk 'NR==4'`
+    if [ "$DEVICE_NAME" == "XiOne" ]; then
+        WiFiMac=`emmc_read_util wifimac | awk 'NR==4'`
+    elif [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+        WiFiMac=`/bin/MfrUtil wifimac | tail -n 1`
+    fi
     echo $WiFiMac
 }
+
 getMacAddress()
 {
-    MacAddress=`emmc_read_util devicemac | awk 'NR==4'`
+    if [ "$DEVICE_NAME" == "XiOne" ]; then
+        MacAddress=`emmc_read_util devicemac | awk 'NR==4'`
+    elif [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+        MacAddress=`/bin/MfrUtil devicemac | tail -n 1`
+    fi
     echo $MacAddress
 }
+
 getRf4ceMacAddress()
 {
-    rf4ce_mac=`emmc_read_util rf4cemac | awk 'NR==4'`
+    if [ "$DEVICE_NAME" == "XiOne"  ]; then
+        rf4ce_mac=`emmc_read_util rf4cemac | awk 'NR==4'`
+    elif [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+         rf4ce_mac=`/bin/MfrUtil rf4cemac | tail -n 1`
+    fi
     echo $rf4ce_mac
+}
+
+getRawMac()
+{
+    F=/proc/device-tree$(cat /proc/device-tree/aliases/eth0)/local-mac-address
+    echo $(( 0x$(od -An -t x1 ${F} | sed 's/ //g')+${1}))
+}
+
+getEstbMacAddressWithoutColon()
+{
+    echo `/bin/MfrUtil devicemac | tail -n 1 | sed -e 's/://g'`
 }

@@ -19,7 +19,9 @@
 ##
 #
 
+. /etc/include.properties
 . /etc/device.properties
+
 if [ ! "$DEVICE_NAME" == "XiOne" ]; then
     export PATH=$PATH:/usr/bin:/bin:/usr/local/bin:/sbin:/usr/local/lighttpd/sbin:/usr/local/sbin
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Qt/lib:/usr/local/lib
@@ -39,14 +41,39 @@ if [ ! $DOWNLOAD_LOCATION ];then echo "Missing the local download image location
 if [ ! $UPGRADE_FILE ];then echo "Missing the image file..!"; exit -2;fi
 if [ ! $REBOOT_FLAG ] && [  "$DEVICE_TYPE" != "mediaclient" ];then echo "Missing the reboot flag..!"; exit -2;fi
 
+LOG_FILE="$LOG_PATH/swupdate.log"
 ret=1
+
 if [ "$DEVICE_TYPE" == "mediaclient" ]; then
     if [ -f /usr/bin/FlashApp ];then
-        # Flashing the image 
+        # Flashing the image
         # XiOne Specific Flashing
         if [ "$DEVICE_NAME" == "XiOne" ]; then
             echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION/$UPGRADE_FILE"
-            /usr/bin/FlashApp "$DOWNLOAD_LOCATION/$UPGRADE_FILE" >> /opt/logs/swupdate.log 2>&1
+            /usr/bin/FlashApp "$DOWNLOAD_LOCATION/$UPGRADE_FILE" >> $LOG_FILE 2>&1
+        elif [ "$DEVICE_NAME" == "XiOne-SCB" ]; then
+            MAX_RETRY=15  # Max timeout is 15 Seconds
+            retry=0
+
+            while [ $retry -le $MAX_RETRY ]
+            do
+                #Need sleep only before retries
+                if [ $retry -ne 0 ]; then
+                    SLEEP=1
+                    echo "FlashApp was busy and locked. Retry $retry to be attempted after $SLEEP seconds" | tee -a $LOG_FILE
+                    sleep $SLEEP
+                fi
+
+                #Flashing XiOne
+                echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION/$UPGRADE_FILE"
+                /usr/bin/FlashApp "$DOWNLOAD_LOCATION/$UPGRADE_FILE" >> $LOG_FILE 2>&1
+                ret=$?
+
+                #Need to retry only if FlashApp is busy locked by another execution
+                [ $ret -eq 0 ] && break
+
+                retry=$((retry+1))
+            done
         else
             echo "/usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE"
             /usr/bin/FlashApp $DOWNLOAD_LOCATION $UPGRADE_FILE

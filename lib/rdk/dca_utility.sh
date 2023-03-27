@@ -764,7 +764,7 @@ if [ -f $SORTED_PATTERN_CONF_FILE ]; then
            http_code=$(echo "$HTTP_CODE" | awk -F\" '{print $1}' )
     
            if [ "$http_code" = "200" ];then
-              rm -f TELEMETRY_RESEND_FILE
+              rm -f $TELEMETRY_RESEND_FILE
               dcaLog "Json message successfully submitted. Moving files from $TELEMETRY_PATH_TEMP to $TELEMETRY_PATH"
            else
               dcaLog "Json message submit failed. Removing files from $TELEMETRY_PATH_TEMP"

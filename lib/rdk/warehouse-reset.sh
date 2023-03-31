@@ -189,6 +189,8 @@ rm -rf /opt/apps/common/proxies.conf
 if [ -L /opt/www/htmldiag ]; then rm -f /opt/www/htmldiag; fi
 if [ -L /opt/www/htmldiag2 ]; then rm -f /opt/www/htmldiag2; fi
 
+rm -rf /opt/secure/securityagent
+
 #Removing CPG and related data from writable directories
 if [ -f /etc/lxy.conf ];then
     LXYDBNAME="$(grep '^NAME=' /etc/lxy.conf | sed -e 's/NAME=//')"

@@ -219,6 +219,8 @@ if [ -d /opt/lib/bluetooth ]; then rm -rf /opt/lib/bluetooth; fi
 if [ -d "$SD_CARD_APP_MOUNT_PATH" ]; then rm -rf $SD_CARD_APP_MOUNT_PATH/*; fi
 if [ -d "$HDD_APP_MOUNT_PATH" ]; then rm -rf $HDD_APP_MOUNT_PATH/*; fi
 
+rm -rf /opt/secure/securityagent
+
 if [ "$DEVICE_TYPE" = "mediaclient" ];then
      WIFI_BIN_LOC=${WIFI_BIN_LOC:=/usr/bin/}
 

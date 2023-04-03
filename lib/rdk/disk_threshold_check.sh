@@ -186,6 +186,31 @@ dumpsCleanup()
    echo "Deleted all minidumps from the minidumps folder" >> /tmp/disk_cleanup.log
 }
 
+wifiFWDumpsCleanup()
+{
+    #Delete any wifi driver related firmware dumps from timestamped logbackup folder
+    wifi_fwdumps=`find $LOG_PATH/*-logbackup/ -type f -name "*.bin"`
+    for dump in $wifi_fwdumps
+    do
+        echo "Deleting wifi driver firmware dump $dump" >> /tmp/disk_cleanup.log
+        rm -rf $dump
+    done
+
+
+    usep=`df -kh $WORK_PATH | grep -v "Filesystem" |awk '{print $5}'|sed 's/%//g'`
+    if [ $usep -ge $DEFAULT_THRESHOLD_SIZE ] ; then
+        wifi_fwdumps=`find $LOG_PATH/PreviousLogs*/ -type f -name "*.bin"`
+        if [ -n "$wifi_fwdumps" ]; then
+            echo "Running out of space \"($usep%)\"". Hence deleting wifi driver firmware dumps from PreviousLogs folder >> /tmp/disk_cleanup.log
+            for dump in $wifi_fwdumps
+            do
+                echo "Deleting wifi driver firmware dump $dump" >> /tmp/disk_cleanup.log
+                rm -rf $dump
+            done
+        fi
+    fi
+}
+
 # Retain only the last packet capture
 clearOlderPacketCaptures()
 {
@@ -373,6 +398,9 @@ if [ $FLAG -eq 0 ]; then
          rm -rf /opt/lost+found
      fi
      # BOOTUP cleanup
+     
+     # Check and cleanup wifi firmware dumps from /opt/logs inside the box
+     wifiFWDumpsCleanup
      dirCleanupWith_latestFileBackup "$CORE_BACK_PATH"
      # check and cleanup dumps inside the box
      dumpsCleanup

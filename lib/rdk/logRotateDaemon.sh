@@ -331,6 +331,7 @@ else
 	logRotateFramework $lighttpdErrorLog $lighttpdRotateCount $lighttpdRotateSize
 	logRotateFramework $lighttpdAccessLog $lighttpdRotateCount $lighttpdRotateSize
 	logRotateFramework $dcmLog $dcmLogRotateCount $dcmLogRotateSize
+        logRotateFramework $telemetry2Log $logRotateGenericCount $logRotateGenericSize
 	logRotateFramework $fdsLog $fdsRotateCount $fdsRotateSize
 	logRotateFramework $uimngrFile $uimngrRotateCount $uimngrRotateSize
 	logRotateFramework $storagemgrLog $storagemgrLogRotateCount $storagemgrLogRotateSize
@@ -466,7 +467,7 @@ fi
 
 if [ "$HDD_ENABLED" = "false" ]; then
      # Find the biggest .log or .txt file which isn't a sky-messages log file and rotate it.
-     maxFile=`find /opt/logs -maxdepth 1 -type f -name '*.log' -o -name '*.txt' | xargs ls -S | head -n 1`
+     maxFile=`find /opt/logs -maxdepth 1 -type f -name '*.log' -o -name '*.txt' -o -name '*.txt.0' | xargs ls -S | head -n 1`
      if  [[ ! "${maxFile}" =~ "${skyMessagesLog}" ]] && [ -f "$maxFile" ]; then
           size=`stat $maxFile | grep Size: | cut -d ":" -f2 | awk '{print $1}'`
           if [[ $size -gt 2097152 ]]; then

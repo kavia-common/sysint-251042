@@ -135,6 +135,20 @@ eventSender()
     fi
 }
 
+#PID Cleanup function
+pidCleanup()
+{
+    # PID file cleanup
+    exit_code=$?
+    if [ $exit_code != 1 ]; then
+        if [ -f /tmp/.log-upload.pid ]; then
+            rm -rf /tmp/.log-upload.pid
+        fi
+    fi
+}
+
+trap pidCleanup EXIT
+
 # exit if an instance is already running
 if [ ! -f /tmp/.log-upload.pid ]; then
     # store the PID
@@ -145,14 +159,16 @@ else
 	processName=`cat /proc/$pid/cmdline`
         uploadLog "proc entry process name: $processName and running process name `basename $0`"
         if echo "$processName" | grep -q `basename $0`; then
-            uploadLog "proc entry cmdline and process name matched."
+            uploadLog "Another instance of this app $0 is already running..!"
+	    uploadLog "Exiting without starting the $0..!"
             if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_INPROGRESS=16
                 eventSender "MaintenanceMGR" $MAINT_LOGUPLOAD_INPROGRESS
             fi
-            exit 0
+            exit 1
         fi
     fi
+    echo $$ > /tmp/.log-upload.pid
 fi
 
 #get telemetry opt out status
@@ -191,14 +207,6 @@ checkXpkiMtlsBasedLogUpload()
     uploadLog "xpki based mtls support = $useXpkiMtlsLogupload"
 }
 
-#PID Cleanup function
-pidCleanup()
-{
-    # PID file cleanup
-    if [ -f /tmp/.log-upload.pid ]; then
-        rm -rf /tmp/.log-upload.pid
-    fi
-}
 
 #Direct and Codebig Communication Functions
 IsDirectBlocked()
@@ -303,7 +311,6 @@ modifyFileWithTimestamp()
     if [ ! $ret ]; then
         ret=`ls $srcLogPath/*.log`
         if [ ! $ret ]; then
-            if [ ! -f /etc/os-release ];then pidCleanup;fi
             uploadLog "Log directory empty, skipping log upload"
             if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_COMPLETE=4
@@ -347,7 +354,6 @@ modifyTimestampPrefixWithOriginalName()
     if [ ! $ret ]; then
         ret=`ls $srcLogPath/*.log`
         if [ ! $ret ]; then
-            if [ ! -f /etc/os-release ];then pidCleanup;fi
             uploadLog "Log directory empty, skipping log upload"
             if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_COMPLETE=4
@@ -537,7 +543,6 @@ if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
     interrupt_logupload_onabort()
     {
         uploadLog "LogUpload is interrupted due to the maintenance abort"
-        if [ ! -f /etc/os-release ];then pidCleanup;fi
 
         #kill the sleep PID
         if [ -v sleep_pid ]; then
@@ -860,7 +865,6 @@ uploadLogOnDemand()
     if [ ! $ret ]; then
         ret=`ls $LOG_PATH/*.log`
         if [ ! $ret ]; then
-            if [ ! -f /etc/os-release ];then pidCleanup;fi
             uploadLog "Log directory empty, skipping log upload"
             if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_COMPLETE=4
@@ -924,7 +928,6 @@ uploadLogOnReboot()
     if [ ! $ret ]; then
         ret=`ls $PREV_LOG_PATH/*.log`
         if [ ! $ret ]; then
-            if [ ! -f /etc/os-release ];then pidCleanup;fi
             uploadLog "Log directory empty, skipping log upload"
             if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
                 MAINT_LOGUPLOAD_COMPLETE=4
@@ -1040,9 +1043,6 @@ else
     #Check for PreviousLogs Folder
     if [ ! -d $PREV_LOG_PATH ]; then
         uploadLog "The Previous Logs folder is missing"
-        if [ ! -f /etc/os-release ]; then
-            pidCleanup;
-        fi
         MAINT_LOGUPLOAD_ERROR=5
         eventSender "MaintenanceMGR" $MAINT_LOGUPLOAD_ERROR
         exit 0
@@ -1136,10 +1136,6 @@ else
         fi
     fi
 
-    if [ ! -f /etc/os-release ]; then
-        pidCleanup
-    fi
-
     if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
         trap - SIGABRT
     fi
@@ -1160,3 +1156,5 @@ else
         fi
     fi
 fi
+
+exit 0

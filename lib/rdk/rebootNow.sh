@@ -282,7 +282,6 @@ fi
 #If bluetooth is enabled, gracefully shutdown the bluetooth related services
 if [ "$BLUETOOTH_ENABLED" = "true" ];then
     rebootLog "Shutting down the bluetooth services gracefully"
-    /bin/systemctl --quiet is-active btrLeAppMgr && /bin/systemctl stop btrLeAppMgr
     /bin/systemctl --quiet is-active btmgr && /bin/systemctl stop btmgr
     /bin/systemctl --quiet is-active sky-bluetoothrcu && /bin/systemctl stop sky-bluetoothrcu
     /bin/systemctl --quiet is-active bluetooth && /bin/systemctl stop bluetooth

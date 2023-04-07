@@ -18,7 +18,7 @@
 ##########################################################################
 [Unit]
 Description=Log start & end date of static and dynamic operational certificates
-After=btrLeAppMgr.service 
+After=btmgr.service
 
 [Service]
 Type=oneshot

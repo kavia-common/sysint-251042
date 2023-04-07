@@ -371,7 +371,6 @@ else
         logRotateFramework $bluetoothLog $bluetoothLogRotateCount $bluetoothLogRotateSize
         logRotateFramework $bluezLog $bluezLogRotateCount $bluezLogRotateSize
         logRotateFramework $appsRdmLog $logRotateGenericCount $logRotateGenericSize
-	logRotateFramework $btrLeAppMgrLog $logRotateGenericCount $logRotateGenericSize
 	logRotateFramework $dibblerclientLog $logRotateGenericCount $logRotateGenericSize
 	logRotateFramework $ecfsLog $logRotateGenericCount $logRotateGenericSize
 	logRotateFramework $iptablesLog $logRotateGenericCount $logRotateGenericSize

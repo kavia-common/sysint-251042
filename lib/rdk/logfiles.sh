@@ -194,8 +194,6 @@ dropbearLog="dropbear.log"
 dropbearLogsBackup="dropbear.log.*"
 xdialLog="xdial.log"
 xdialLogsBackup="xdial.log.*"
-btrLeAppMgrLog="btrLeAppMgr.log"
-btrLeAppMgrLogsBackup="btrLeAppMgr.log.*"
 dibblerclientLog="dibbler-client.log"
 dibblerclientLogsBackup="dibbler-client.log.*"
 ecfsLog="ecfs.txt"
@@ -800,7 +798,6 @@ backupAppBackupLogFiles()
      	moveFiles $opern $source $dropbearLogsBackup $destn
         moveFiles $opern $source $appmanagerLogsBackup $destn
         moveFiles $opern $source $xdialLogsBackup $destn
-        moveFiles $opern $source $btrLeAppMgrLogsBackup $destn
         moveFiles $opern $source $dibblerclientLogsBackup $destn
         moveFiles $opern $source $ecfsLogsBackup $destn
         moveFiles $opern $source $iptablesLogsBackup $destn
@@ -946,7 +943,6 @@ backupSystemLogFiles()
      if [ -f $source/$servicenumberLog ] ; then $operation $source/$servicenumberLog $destn; fi
      if [ -f $source/$appmanagerLog ] ; then $operation $source/$appmanagerLog $destn; fi
      if [ -f $source/$xdialLog ] ; then $operation $source/$xdialLog $destn; fi
-     if [ -f $source/$btrLeAppMgrLog ] ; then $operation $source/$btrLeAppMgrLog $destn; fi
      if [ -f $source/$dibblerclientLog ] ; then $operation $source/$dibblerclientLog $destn; fi
      if [ -f $source/$ecfsLog ] ; then $operation $source/$ecfsLog $destn; fi
      if [ -f $source/$iptablesLog ] ; then $operation $source/$iptablesLog $destn; fi

@@ -95,6 +95,17 @@ if [ -f /tmp/DIFD.pid ]; then
     fi
 fi
 
+#this is to avoid starting of deviceInitiatedFWDnld.sh from Maintenance when SW update complete from AS.
+if [ -f /tmp/fw_preparing_to_reboot ]; then
+    if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
+        swupdateLog "Software Update is completed by AS/EPG, Exiting from device initiated firmware download."
+        MAINT_FWDOWNLOAD_COMPLETE=8
+        eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_COMPLETE
+    fi
+    rm -rf /tmp/fw_preparing_to_reboot
+    exit 0
+fi
+
 #sending the IARM event initially to set the firmware upgrade state to Uninitialized
 eventSender "FirmwareStateEvent" $FW_STATE_UNINITIALIZED
 

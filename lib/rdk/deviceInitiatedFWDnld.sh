@@ -1568,7 +1568,7 @@ interrupt_download_onabort()
         rm -rf "$FWDNLD_PID_FILE"
         rm -rf  /tmp/DIFD.pid
 
-        eventManager "FirmwareStateEvent" $FW_STATE_UNINITIALIZED
+        eventManager $FirmwareStateEvent $IMAGE_FWDNLD_UNINITIALIZED
 
         trap - SIGABRT
 
@@ -1793,7 +1793,12 @@ postFlash ()
     fi
     sleep 5
     sync
-    eventManager $FirmwareStateEvent $FW_STATE_PREPARING_TO_REBOOT
+    if [ ! -f "/tmp/fw_preparing_to_reboot" ]; then
+        touch /tmp/fw_preparing_to_reboot
+        swupdateLog "Creating flag for preparing to reboot event sent to AS/EPG"
+        eventManager $FirmwareStateEvent $FW_STATE_PREPARING_TO_REBOOT
+        sed -i 's/FwUpdateState|.*/FwUpdateState|Preparing to reboot/g' $STATUS_FILE
+    fi
 
     sed -i 's/FwUpdateState|.*/FwUpdateState|Preparing to reboot/g' $STATUS_FILE
 
@@ -1805,7 +1810,7 @@ postFlash ()
            eventManager "MaintenanceMGR" $MAINT_REBOOT_REQUIRED
            if [ "x$DEVICE_NAME" = "xPLATCO" ] && [ $REBOOT_IMMEDIATE_FLAG -eq 1 ]; then
                echo "`Timestamp` Send notification to reboot in 10mins due to critical upgrade"
-               eventManager "FirmwareStateEvent" $FW_STATE_CRITICAL_REBOOT
+               eventManager $FirmwareStateEvent $FW_STATE_CRITICAL_REBOOT
                swupdateLog "Sleeping for $CRITICAL_REBOOT_DELAY sec before rebooting the STB"
                sleep $CRITICAL_REBOOT_DELAY
                swupdateLog "Application Reboot Timer of $CRITICAL_REBOOT_DELAY expired, Rebooting from RDK"
@@ -2161,15 +2166,17 @@ checkForValidPCIUpgrade ()
             pci_upgrade=1
         else
             swupdateLog "FW version of the standby image and the image to be upgraded are the same. No upgrade required."
-            t2CountNotify "fwupgrade_failed"
+            t2CountNotify "fwupgrade_not_required"
             updateFWDownloadStatus "$cloudProto" "No upgrade needed" "$cloudImmediateRebootFlag" "Versions Match" "$dnldVersion" "$cloudFWFile" "$runtime" "No upgrade needed" "$DelayDownloadXconf"
-            eventManager $FirmwareStateEvent $FW_STATE_FAILED
+            eventManager $FirmwareStateEvent $FW_STATE_DOWNLOAD_COMPLETE
+            eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_COMPLETE
             updateUpgradeFlag "remove"
         fi
     else
         swupdateLog "FW version of the active image and the image to be upgraded are the same. No upgrade required."
         updateFWDownloadStatus "$cloudProto" "No upgrade needed" "$cloudImmediateRebootFlag" "Versions Match" "$dnldVersion" "$cloudFWFile" "$runtime" "No upgrade needed" "$DelayDownloadXconf"
-        eventManager $FirmwareStateEvent $FW_STATE_FAILED
+        eventManager $FirmwareStateEvent $FW_STATE_DOWNLOAD_COMPLETE
+        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_COMPLETE
         updateUpgradeFlag "remove"
     fi
 }

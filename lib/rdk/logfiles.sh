@@ -292,6 +292,11 @@ if [ "$DEVICE_NAME" = "PLATCO" ]; then
         factoryCommsLogsbackup="factoryComms.log.*"
 fi
 
+if [ "$DEVICE_NAME" = "LLAMA" ]; then
+        pqStatsLog="pqstats.log"
+        pqStatsLogsBackup="pqstats.log.*"
+fi
+
 if [ "$MEDIARITE" == "true" ];then
 	MediaRiteLog="mediarite.log"
 	MediaRiteLogsBackup="mediarite.log.*"
@@ -616,6 +621,10 @@ backup()
         if [ -f $source$realtekAFWLicenseCheckLog ] ; then $operation $source$realtekAFWLicenseCheckLog $destn; fi
     fi
 
+    if [ "$DEVICE_NAME" = "LLAMA" ];then
+        if [ -f $source$pqStatsLog ] ; then $operation $source$pqStatsLog $destn; fi
+    fi
+
     if [ "$MEDIARITE" == "true" ];then
 	if [ -f $source$MediaRiteLog ] ; then $operation $source$MediaRiteLog $destn; fi
     fi
@@ -853,6 +862,10 @@ backupAppBackupLogFiles()
         moveFiles $opern $source $realtekServiceLogBackup $destn
         moveFiles $opern $source $realtekFWLogBackup $destn
         moveFiles $opern $source $realtekAFWLicenseCheckLogBackup $destn
+     fi
+
+     if [ "$DEVICE_NAME" = "LLAMA" ];then
+        moveFiles $opern $source $pqStatsLogsbackup $destn
      fi
 
      if [ "$MEDIARITE" == "true" ];then
@@ -1093,6 +1106,9 @@ backupSystemLogFiles()
         if [ -f $source$realtekAFWLicenseCheckLog ] ; then $operation $source$realtekAFWLicenseCheckLog $destn; fi
      fi
 
+     if [ "$DEVICE_NAME" = "LLAMA" ];then
+        if [ -f $source$pqStatsLog ] ; then $operation $source$pqStatsLog $destn; fi
+     fi
 
      if [ "$MEDIARITE" == "true" ];then
 	if [ -f $source$MediaRiteLog ] ; then $operation $source$MediaRiteLog $destn; fi

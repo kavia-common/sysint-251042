@@ -429,6 +429,10 @@ if [ "$DEVICE_NAME" = "PLATCO" ]; then
         logRotateFramework $factoryCommsLog $logRotateGenericCount $logRotateGenericSize
 fi
 
+if [ "$DEVICE_NAME" = "LLAMA" ]; then
+        logRotateFramework $pqStatsLog $logRotateGenericCount $logRotateGenericSize
+fi
+
 if [ "$MEDIARITE" == "true" ];then
 	logRotateFramework $MediaRiteLog $logRotateMediaRiteGenericCount $logRotateMediaRiteGenericSize
 fi

@@ -123,7 +123,6 @@ calculate_start_time()
 ##                  Main
 ############################################################
 
-start_epoch=""
 if [ -f "$OPT_START_TIME_FILE" ]; then
     # echo "`/bin/timestamp` Removing $OPT_START_TIME_FILE file since it is obsolete" >> $LOG_PATH/dcmscript.log
     rm -rf "$OPT_START_TIME_FILE"
@@ -133,7 +132,7 @@ if [ -f "$RDK_MAINTENANCE_CONF" ]; then
     . $RDK_MAINTENANCE_CONF
 else
     echo "`/bin/timestamp` $RDK_MAINTENANCE_CONF file not found. Cannot fetch maintenance start time" >> $LOG_PATH/dcmscript.log
-    echo $start_epoch
+    echo -1
     exit -1
 fi
 

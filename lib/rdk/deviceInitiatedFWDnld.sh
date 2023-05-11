@@ -2173,14 +2173,12 @@ checkForValidPCIUpgrade ()
             t2CountNotify "fwupgrade_not_required"
             updateFWDownloadStatus "$cloudProto" "No upgrade needed" "$cloudImmediateRebootFlag" "Versions Match" "$dnldVersion" "$cloudFWFile" "$runtime" "No upgrade needed" "$DelayDownloadXconf"
             eventManager $FirmwareStateEvent $FW_STATE_DOWNLOAD_COMPLETE
-            eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_COMPLETE
             updateUpgradeFlag "remove"
         fi
     else
         swupdateLog "FW version of the active image and the image to be upgraded are the same. No upgrade required."
         updateFWDownloadStatus "$cloudProto" "No upgrade needed" "$cloudImmediateRebootFlag" "Versions Match" "$dnldVersion" "$cloudFWFile" "$runtime" "No upgrade needed" "$DelayDownloadXconf"
         eventManager $FirmwareStateEvent $FW_STATE_DOWNLOAD_COMPLETE
-        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_COMPLETE
         updateUpgradeFlag "remove"
     fi
 }

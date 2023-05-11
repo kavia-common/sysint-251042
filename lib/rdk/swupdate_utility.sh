@@ -95,9 +95,6 @@ if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
        trap - SIGABRT
        exit 0
     }
-    # must tell MaintenanceManager download is started in this script. The downloader
-    # may not start for a while.
-    eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
     trap 'abort_trap_func' SIGABRT
 
 fi

@@ -34,6 +34,8 @@ addr=$4
 flags=$5
 pop_intf="NULL_INTF"
 devtype=$DEVICE_TYPE
+max_retries=5
+retry_count=0
 
 # Description: Populates the ip and macaddress
 # for ipremote.
@@ -46,6 +48,16 @@ populate_interface_details()
     echo "Ipv4_Address=$addr" >> $IP_REMOTE_SUPPORT_INTERFACE_FILE
     echo "MAC_Address=$macaddress" >> $IP_REMOTE_SUPPORT_INTERFACE_FILE
 }
+
+# Wait for maximum of 10 seconds for the file
+while [ $retry_count -lt $max_retries ]; do
+    if [ -f ${IP_REMOTE_ENABLED_FLAG} ]; then
+        break
+    fi
+
+    sleep 2
+    retry_count=$((retry_count + 1))
+done
 
 if [ ! -f ${IP_REMOTE_ENABLED_FLAG} ];then
     exit 0
@@ -71,5 +83,5 @@ if [ "$cmd" = "add" ] && [ "$mode" = "ipv4" ] && [ "$flags" = "global" ];then
     if [ "$pop_intf" != "NULL_INTF" ]; then
         populate_interface_details "$pop_intf"
     fi
-
+    
 fi

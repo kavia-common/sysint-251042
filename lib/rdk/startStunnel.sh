@@ -67,6 +67,17 @@ JUMP_FQDN=$2
 JUMP_SERVER=$3
 JUMP_PORT=$4
 REVERSESSHARGS=$5
+SHORTSARGS=$6
+NONSHORTSARGS=$7
+
+echo_t "SHORTSARGS :$SHORTSARGS"
+echo_t "NONSHORTSARGS :$NONSHORTSARGS"
+
+isShortsenabled=`tr181 Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.SHORTS.Enable 2>&1 > /dev/null`
+if [ $isShortsenabled == "false" ];then
+	/bin/sh /lib/rdk/startTunnel.sh start ${REVERSESSHARGS}${NONSHORTSARGS}	
+        exit 0 
+fi
 
 STUNNEL_PID_FILE=/tmp/stunnel_$LOCAL_PORT.pid
 REVSSH_PID_FILE=/var/tmp/rssh.pid
@@ -114,7 +125,7 @@ if [ -z "$STUNNELPID" ]; then
 fi
 
 #Starting startTunnel
-/bin/sh /lib/rdk/startTunnel.sh start $REVERSESSHARGS
+/bin/sh /lib/rdk/startTunnel.sh start ${REVERSESSHARGS}${SHORTSARGS}
 
 REVSSHPID2=$(cat $REVSSH_PID_FILE)
 
@@ -137,3 +148,4 @@ done
 echo_t "STUNNEL: Reverse SSH session ended. Exiting..."
 kill -9 $STUNNELPID
 rm -f $STUNNEL_PID_FILE
+

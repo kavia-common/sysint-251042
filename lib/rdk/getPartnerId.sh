@@ -52,11 +52,17 @@ getReceiverId()
 
 getPartnerId()
 {
+    if [ "$PRODUCT" == "FLEX2" ]; then
+        partnerName="$(tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Bootstrap.PartnerName 2>&1)"
+        echo "$partnerName"
+        return;
+    fi
+    
     # Check for the partner ID
     sh /lib/rdk/getDeviceId.sh > /tmp/partnerid.txt
     output=`awk -F',' </tmp/partnerid.txt '{ for (i=1; i<=NF; i++) print $i}'| grep partnerId | cut -d ":" -f2 | tr -d " " |sed -e 's/[{,},/"]//g'`
     partnerName=`echo "$output" | tr '[A-Z]' '[a-z]'`
-	
+
     if [ "$partnerName" != "" ]; then
        echo "$partnerName"
     else

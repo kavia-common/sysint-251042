@@ -289,6 +289,8 @@ if [ -z "$RDKVFW_UPGRADER" ]; then
     RDKVFW_UPGRADER="false"
 fi
 
+target=$(tr181 Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Bootstrap.TargetProposition 2>&1)
+
 # For Direct CDN using /firmware/stb interface
 direct_CDN=$(tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.SWDLDirect.Enable 2>&1)
 
@@ -2370,6 +2372,7 @@ processJsonResponse()
     myPartnerID=$(getPartnerId)
     myPartnerID=`echo $myPartnerID | tr '[A-Z]' '[a-z]'`
     swupdateLog "myPartnerID = $myPartnerID"
+    swupdateLog "Target Proposition = $target"
 
     myFWVersion=$(getFWVersion)
     currentVersion=$myFWVersion
@@ -2478,7 +2481,7 @@ createJsonString ()
     if [ "$(getModel)" = "RPI" ]; then
         JSONSTR='eStbMac='$(getEstbMacAddress)'&firmwareVersion='$(getFWVersion)'&env='$(getBuildType)'&model='$BOX_MODEL'&localtime='$(getLocalTime)'&timezone='EST05EDT''$CAPABILITIES''
     else
-        JSONSTR='eStbMac='$estbMac'&firmwareVersion='$(getFWVersion)'&additionalFwVerInfo='$pdriFwVerInfo''$remoteInfo'&env='$(getBuildType)'&model='$model'&partnerId='$(getPartnerId)'&accountId='$(getAccountId)'&experience='$(getExperience)'&serial='$(getSerialNumber)'&localtime='$(getLocalTime)'&dlCertBundle='$instBundles'&rdmCatalogueVersion='$insRDMManifestVersion'&timezone='$zoneValue''$ACTIVATE_FLAG''$CAPABILITIES''
+        JSONSTR='eStbMac='$estbMac'&firmwareVersion='$(getFWVersion)'&additionalFwVerInfo='$pdriFwVerInfo''$remoteInfo'&env='$(getBuildType)'&model='$model'&partnerId='$(getPartnerId)'&targetProposition='$target'&accountId='$(getAccountId)'&experience='$(getExperience)'&serial='$(getSerialNumber)'&localtime='$(getLocalTime)'&dlCertBundle='$instBundles'&rdmCatalogueVersion='$insRDMManifestVersion'&timezone='$zoneValue''$ACTIVATE_FLAG''$CAPABILITIES''
     fi
     
     isInStateRed

@@ -248,7 +248,7 @@ if [ "x$RDKVFW_UPGRADER" = "xtrue" ] && [ "$DIRECTCDN" != "true"  ]; then
         swupdateLog "Missing $XCONF_BIN, failover to script"
     fi
 fi
-while [ $retryCount -le 10 ] && [ ! -f $DCM_SKIP_RETRY_FLAG ]
+while [ $retryCount -le 10 ] && [ ! -f $DCM_SKIP_RETRY_FLAG ] && [ "x$ENABLE_MAINTENANCE" != "xtrue" ]
 do
     retryCount=$((retryCount + 1))
       if [ -f "$DCM_CONF" ] ; then

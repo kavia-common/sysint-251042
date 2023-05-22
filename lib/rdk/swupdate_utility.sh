@@ -114,7 +114,7 @@ if [ -f /tmp/DIFD.pid ]; then
     if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
         processName=`cat /proc/$pid/cmdline`
         swupdateLog "proc entry process name: $processName"
-        if echo "$processName" | grep -q "deviceInitiatedFWDnld.sh"; then
+        if echo "$processName" | grep -q "deviceInitiatedFWDnld.sh\|rdkvfwupgrader"; then
             swupdateLog "[$0]: proc entry cmdline and process name matched."
             swupdateLog "device initiated firmware download is already in progress.."
             swupdateLog "So Exiting without triggering device initiated firmware download."

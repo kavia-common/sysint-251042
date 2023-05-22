@@ -404,7 +404,7 @@ if [ -f /tmp/DIFD.pid ]; then
     if [ -d /proc/$pid -a -f /proc/$pid/cmdline ]; then
 	processName=`cat /proc/$pid/cmdline`
         swupdateLog "proc entry process name: $processName and running process name `basename $0`"
-        if echo "$processName" | grep -q `basename $0`; then
+        if echo "$processName" | grep -q "`basename $0`\|rdkvfwupgrader" ; then
             swupdateLog "proc entry cmdline and process name matched."
             swupdateLog "Device initiated CDL is in progress.."
             swupdateLog "Exiting without triggering device initiated firmware download."
@@ -436,7 +436,7 @@ if [ $skipUpgrade -eq 1 ]; then
     t2CountNotify "SYST_ERR_PrevCDL_InProg"
     swupdateLog "Exiting without triggering device initiated firmware download."
     if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
-        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_ERROR
+        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
     fi
     exit 0
 fi

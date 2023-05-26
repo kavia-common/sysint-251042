@@ -22,6 +22,7 @@
 ## Author: Ajaykumar/Shakeel/Suraj
 ##################################################################
 . /etc/include.properties
+. /etc/dcm.properties
 
 if [ -f "$RDK_PATH/DCMscript.sh" ]
 then

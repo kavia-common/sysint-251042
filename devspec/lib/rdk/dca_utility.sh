@@ -30,7 +30,6 @@ fi
 if [ -f /etc/mount-utils/getConfigFile.sh ];then
      . /etc/mount-utils/getConfigFile.sh
 fi
-source /etc/log_timestamp.sh
 
 if [ "$LOG_PATH" == "/opt/logs" ]; then 
 source /lib/rdk/getPartnerId.sh
@@ -43,7 +42,7 @@ fi
 
 EROUTER_IF=erouter0
 DCMRESPONSE="$PERSISTENT_PATH/DCMresponse.txt"
-DCM_SETTINGS_CONF="/tmp/DcaSettings.conf"
+DCM_SETTINGS_CONF="/tmp/DCMSettings.conf"
 
 TELEMETRY_PATH="$PERSISTENT_PATH/.telemetry"
 # Path to store log file seek values

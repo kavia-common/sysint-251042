@@ -37,7 +37,7 @@
 if [ -f /lib/rdk/utils.sh  ]; then
    . /lib/rdk/utils.sh
 fi
-source /etc/log_timestamp.sh
+
 TELEMETRY_PATH="$PERSISTENT_PATH/.telemetry"
 TELEMETRY_RESEND_FILE="$PERSISTENT_PATH/.resend.txt"
 TELEMETRY_TEMP_RESEND_FILE="$PERSISTENT_PATH/.temp_resend.txt"

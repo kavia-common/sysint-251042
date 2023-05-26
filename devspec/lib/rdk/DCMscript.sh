@@ -21,7 +21,6 @@
 
 . /etc/include.properties
 . /etc/device.properties
-source /etc/log_timestamp.sh
 
 if [ "$LOG_PATH" == "/opt/logs" ]; then 
 source /lib/rdk/getPartnerId.sh

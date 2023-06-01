@@ -22,6 +22,16 @@
 . /etc/include.properties
 . /etc/device.properties
 
+if [ -f /etc/telemetry2_0.properties ]; then
+    . /etc/telemetry2_0.properties
+fi
+
+if [ -f /lib/rdk/t2Shared_api.sh ]; then
+        source /lib/rdk/t2Shared_api.sh
+fi
+
+T2_ENABLE=`tr181 -g Device.DeviceInfo.X_RDKCENTRAL-COM_RFC.Feature.Telemetry.Enable 2>&1`
+
 if [ "$LOG_PATH" == "/opt/logs" ]; then 
 source /lib/rdk/getPartnerId.sh
 source /lib/rdk/getAccountId.sh
@@ -77,6 +87,8 @@ else
 fi
 
 TELEMETRY_PATH="$PERSISTENT_PATH/.telemetry"
+TELEMETRY_PATH_TEMP="$TELEMETRY_PATH/tmp"
+T2_SERVICE_PATH="/tmp/enable_t2_service"
 DCMFLAG="/tmp/.DCMSettingsFlag"
 DCM_LOG_FILE="$LOG_PATH/dcmscript.log"
 TELEMETRY_INOTIFY_EVENT="$TELEMETRY_INOTIFY_FOLDER/eventType.cmd"
@@ -475,6 +487,47 @@ dropbearRecovery()
    fi
    rm -rf /tmp/.dropbear/*
 }
+
+#---------------------------------
+#        Main App
+#---------------------------------
+
+if [ "x$T2_ENABLE" == "xtrue" ]; then
+
+    PROCESS_CONFIG_COMPLETE_FLAG="/tmp/t2DcmComplete"
+    T2_DCM_CONFIG="$PERSISTENT_PATH/.t2persistentfolder/DCMresponse.txt"
+
+    t2Pid=`pidof $T2_0_APP`
+    if [ -z "$t2Pid" ]; then
+        dcmLog "${T2_BIN} is present, XCONF config fetch and parse will be handled by T2 implementation"
+        t2Log "Clearing markers from $TELEMETRY_PATH"
+        rm -rf $TELEMETRY_PATH
+        mkdir -p $TELEMETRY_PATH
+        mkdir -p $TELEMETRY_PATH_TEMP
+        touch $T2_SERVICE_PATH
+        #${T2_0_BIN}
+    else
+         mkdir -p $TELEMETRY_PATH_TEMP
+         t2Log "telemetry daemon is already running .. Trigger from maintenance window."
+         t2Log "Send signal 15 $T2_0_APP to restart for config fetch "
+         kill -12 $t2Pid
+    fi
+
+    MAX_RETRY_T2_RESPONSE=12
+    count=0
+    t2_dcm_config=$PERSISTENT_PATH
+    
+    while [ ! -f $PROCESS_CONFIG_COMPLETE_FLAG ]
+    do
+        dcmLog "Wait for config fetch complete"
+        sleep 10
+        let count++
+        if [ $count -eq $MAX_RETRY_T2_RESPONSE ]; then 
+            break 
+        fi
+    done
+	#exit 0
+fi
 
 # Safe wait for IP acquisition
 loop=1

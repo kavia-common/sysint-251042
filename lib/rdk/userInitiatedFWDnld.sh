@@ -738,6 +738,7 @@ IsWebpacdlEnabledForProd()
 }
 
 ### main app
+swupdateLog "Starting UserInitiated Firmware Download..."
 estbIp=`getIPAddress`
 
 # Checking number of cmd line params passed to script file

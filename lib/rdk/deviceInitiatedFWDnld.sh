@@ -237,6 +237,7 @@ if [ "$HTTP_CDL_FLAG" == "" ]; then
 fi
 DOWNLOAD_IN_PROGRESS="Download In Progress"
 UPGRADE_IN_PROGRESS="Flashing In Progress"
+ESTB_IN_PROGRESS="ESTB in progress"
 dnldInProgressFlag="/tmp/.imageDnldInProgress"
 
 EnableOCSPStapling="/tmp/.EnableOCSPStapling"
@@ -326,6 +327,7 @@ eventManager()
     fi
 }
 
+swupdateLog "Starting DeviceInitiated Firmware Download..."
 swupdateLog "RDKFirmwareUpgrader rfc Status=$RDKVFW_UPGRADER"
 
 isThrottleEnabled="false"
@@ -425,11 +427,15 @@ if [ "$DEVICE_TYPE" != "mediaclient" ] && [ -f $HTTP_CDL_FLAG ] || [ -f $SNMP_CD
 elif [ "$DEVICE_TYPE" == "mediaclient" ]; then
     if [ -f $STATUS_FILE ]; then
         status=`cat $STATUS_FILE | grep "Status" | cut -d '|' -f2`
-    fi
-    if [ "$status" == "$DOWNLOAD_IN_PROGRESS" ] || [ "$status" == "$UPGRADE_IN_PROGRESS" ]; then
-        if [ -f $dnldInProgressFlag ]; then
+        if [ "$status" == "$DOWNLOAD_IN_PROGRESS" ] || [ "$status" == "$UPGRADE_IN_PROGRESS" ] || [ "$status" == "$ESTB_IN_PROGRESS" ]; then
             skipUpgrade=1
         fi
+    fi
+    if [ -f $dnldInProgressFlag ]; then
+        skipUpgrade=1
+    fi
+    if [ -f $HTTP_CDL_FLAG ]; then
+        skipUpgrade=1
     fi
 fi
 
@@ -1679,18 +1685,20 @@ imageDownloadToLocalServer ()
     #Delete already existing files from download folder
     model_num=$(getModel)
     if [ "$isIncrementalCDLEnabled" != "true" ]; then
-       if [ "x$PDRI_UPGRADE" == "xpdri" ]; then
-          rm $model_num*PDRI*.bin
-          swupdateLog "PDRI Download in Progress for $UPGRADE_FILE "
-       else
-          rm $model_num*.bin
-          swupdateLog "PCI Download in Progress for $UPGRADE_FILE "
-       fi
+        if [ ! -f $HTTP_CDL_FLAG ]; then
+            if [ "x$PDRI_UPGRADE" == "xpdri" ]; then
+                rm $model_num*PDRI*.bin
+                swupdateLog "PDRI Download in Progress for $UPGRADE_FILE "
+            else
+                rm $model_num*.bin
+                swupdateLog "PCI Download in Progress for $UPGRADE_FILE "
+            fi
+        fi
     fi
 
     status=$DOWNLOAD_IN_PROGRESS
     if [ "$DEVICE_TYPE" != "mediaclient" ]; then
-        status="ESTB in progress"        
+        status=$ESTB_IN_PROGRESS        
     fi     
 
     updateFWDownloadStatus "$cloudProto" "$status" "$cloudImmediateRebootFlag" "" "$dnldVersion" "$cloudFWFile" "$runtime" "Downloading" "$DelayDownloadXconf"
@@ -2861,14 +2869,17 @@ if [ $triggerType -eq 1 ]; then
     fi
 fi    
 
+#Delete already existing files from download folder
 if [ -d $DIFW_PATH ]; then
     PWD=`pwd`
     cd $DIFW_PATH
     if [ "$isIncrementalCDLEnabled" != "true" ]; then
-        #Delete already existing files from download folder
-        FILE_EXT=$MODEL_NUM*.bin
-        rm -f $FILE_EXT
-    fi
+        if [ ! -f $HTTP_CDL_FLAG ]; then    
+            FILE_EXT=$MODEL_NUM*.bin
+            swupdateLog "No CDL in progress, delete existing files from $DIFW_PATH folder: $FILE_EXT"
+            rm -f $FILE_EXT
+        fi
+    fi	
     cd $PWD
 fi
 

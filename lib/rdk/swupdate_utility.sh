@@ -55,6 +55,13 @@ MAINT_FWDOWNLOAD_INPROGRESS=15
 MIB_STATUS_FILE="/opt/fwdnldstatus.txt"
 WAREHOUSE_ENV="$RAMDISK_PATH/warehouse_mode_active"
 SCRIPTFUNC="sh $RDK_PATH/deviceInitiatedFWDnld.sh"
+## Download in progress flags
+if [ "$HTTP_CDL_FLAG" == "" ]; then
+    HTTP_CDL_FLAG="/tmp/device_initiated_rcdl_in_progress"
+fi
+DOWNLOAD_IN_PROGRESS="Download In Progress"
+UPGRADE_IN_PROGRESS="Flashing In Progress"
+ESTB_IN_PROGRESS="ESTB in progress"
 
 #Log framework to print timestamp and source script name
 swupdateLog()
@@ -99,6 +106,7 @@ if [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
 
 fi
 
+swupdateLog "Starting SoftwareUpdate Utility Script..."
 triggerType=1
 retry=0
 
@@ -125,6 +133,32 @@ if [ -f /tmp/DIFD.pid ]; then
             exit 0
         fi
     fi
+fi
+
+#Skip Swupdate and exit the script if any other CDL in progress
+skipUpgrade=0
+if [ "$DEVICE_TYPE" != "mediaclient" ] && [ -f $HTTP_CDL_FLAG ]; then
+    skipUpgrade=1
+elif [ "$DEVICE_TYPE" == "mediaclient" ]; then
+    if [ -f $MIB_STATUS_FILE ]; then
+        status=`cat $MIB_STATUS_FILE | grep "Status" | cut -d '|' -f2`
+        if [ "$status" == "$DOWNLOAD_IN_PROGRESS" ] || [ "$status" == "$UPGRADE_IN_PROGRESS" ] || [ "$status" == "$ESTB_IN_PROGRESS" ]; then
+            skipUpgrade=1
+        fi
+    fi
+    if [ -f $HTTP_CDL_FLAG ]; then
+        skipUpgrade=1
+    fi
+fi
+
+if [ $skipUpgrade -eq 1 ]; then
+    swupdateLog "Device/ECM/Previous initiated firmware upgrade in progress..."
+    t2CountNotify "SYST_ERR_PrevCDL_InProg"
+    swupdateLog "Exiting without triggering software update utility download."
+    if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
+        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
+    fi
+    exit 0
 fi
 
 #this is to avoid starting of deviceInitiatedFWDnld.sh from Maintenance when SW update complete from AS.

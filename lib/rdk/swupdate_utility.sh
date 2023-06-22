@@ -40,6 +40,10 @@ else
    . $RDK_PATH/utils.sh
 fi
 
+if [ -f $RDK_PATH/t2Shared_api.sh ]; then
+    source $RDK_PATH/t2Shared_api.sh
+fi
+
 #RETRY DELAY in secs
 RETRY_DELAY=60
 DCM_SKIP_RETRY_FLAG='/tmp/dcm_not_configured'
@@ -59,6 +63,7 @@ SCRIPTFUNC="sh $RDK_PATH/deviceInitiatedFWDnld.sh"
 if [ "$HTTP_CDL_FLAG" == "" ]; then
     HTTP_CDL_FLAG="/tmp/device_initiated_rcdl_in_progress"
 fi
+dnldInProgressFlag="/tmp/.imageDnldInProgress"
 DOWNLOAD_IN_PROGRESS="Download In Progress"
 UPGRADE_IN_PROGRESS="Flashing In Progress"
 ESTB_IN_PROGRESS="ESTB in progress"
@@ -143,11 +148,10 @@ elif [ "$DEVICE_TYPE" == "mediaclient" ]; then
     if [ -f $MIB_STATUS_FILE ]; then
         status=`cat $MIB_STATUS_FILE | grep "Status" | cut -d '|' -f2`
         if [ "$status" == "$DOWNLOAD_IN_PROGRESS" ] || [ "$status" == "$UPGRADE_IN_PROGRESS" ] || [ "$status" == "$ESTB_IN_PROGRESS" ]; then
-            skipUpgrade=1
+            if [ -f $HTTP_CDL_FLAG ] || [ -f $dnldInProgressFlag ]; then
+                skipUpgrade=1
+            fi
         fi
-    fi
-    if [ -f $HTTP_CDL_FLAG ]; then
-        skipUpgrade=1
     fi
 fi
 
@@ -156,7 +160,7 @@ if [ $skipUpgrade -eq 1 ]; then
     t2CountNotify "SYST_ERR_PrevCDL_InProg"
     swupdateLog "Exiting without triggering software update utility download."
     if [ "$DEVICE_TYPE" != "broadband" ] && [ "x$ENABLE_MAINTENANCE" == "xtrue" ]; then
-        eventManager "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
+        eventSender "MaintenanceMGR" $MAINT_FWDOWNLOAD_INPROGRESS
     fi
     exit 0
 fi

@@ -428,14 +428,10 @@ elif [ "$DEVICE_TYPE" == "mediaclient" ]; then
     if [ -f $STATUS_FILE ]; then
         status=`cat $STATUS_FILE | grep "Status" | cut -d '|' -f2`
         if [ "$status" == "$DOWNLOAD_IN_PROGRESS" ] || [ "$status" == "$UPGRADE_IN_PROGRESS" ] || [ "$status" == "$ESTB_IN_PROGRESS" ]; then
-            skipUpgrade=1
+            if [ -f $HTTP_CDL_FLAG ] || [ -f $dnldInProgressFlag ]; then
+                skipUpgrade=1
+            fi
         fi
-    fi
-    if [ -f $dnldInProgressFlag ]; then
-        skipUpgrade=1
-    fi
-    if [ -f $HTTP_CDL_FLAG ]; then
-        skipUpgrade=1
     fi
 fi
 

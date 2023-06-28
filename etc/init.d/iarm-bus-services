@@ -113,7 +113,6 @@ stop_function() {
     pre_stop
     killall uimgr_main runIBusMgrs
     sh /lib/rdk/processPID.sh /lib/rdk/monitorIarmMgrs.sh | xargs kill -9
-    sh /lib/rdk/processPID.sh /lib/rdk/gp500_init start | xargs kill -9
     killall IARMDaemonMain
     killall dsMgrMain
     killall irMgrMain

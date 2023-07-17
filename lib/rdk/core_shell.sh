@@ -333,6 +333,12 @@ if [ "$SOC" = "AMLOGIC" ] ; then
    fi
 fi
 
+if [ "$SOC" = "AMLOGIC" ] ; then
+   if [ "$1" = "Airplay" ] || [ "$1" = "AirplayDaemon" ] ; then
+        dumpFile
+	exit 0
+   fi
+fi
 
 if [ "$SKY_EPG_SUPPORT" = "true" ] || [ "$SKY_SERVICE_LOGGING" == "true" ]; then
     APP_NAMES=( "appsserviced" "dropbear"
